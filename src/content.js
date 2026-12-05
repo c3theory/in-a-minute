@@ -1,0 +1,83 @@
+// Original activity records carried over from the v0 prototype (draft; pending child-development review).
+const ACTIVITIES = {
+listen:['Ignoring a clear direction','Give one clear, achievable instruction. Check that the child heard and understood it.',[
+['Replay the moment','Go back and follow the direction with help.','Return to the starting point and complete the original direction.'],['First task, then play','Finish the small task before returning to play.','Complete the original task before resuming optional play.'],['Repeat & do','Say the direction back, then do it together.','Repeat the direction in your own words, then complete it.'],['Two ways to finish','Pick between two ways to do the task.','Choose an acceptable way to finish and follow through.'],['Reset & retry','Take a short break beside a grown-up, then try again.','Take a brief reset, then return and complete the task.'],['Show me','Show your grown-up what listening looks like. Then do the task.','Demonstrate the expected behavior and finish the original task.']]],
+hurt:['Hitting, kicking or unsafe hands','Stop unsafe play first. Attend to the hurt child. Use the wheel only after everyone is safe and calm.',[
+['Safety pause','Stay with a grown-up until your body is safe; practice gentle hands.','Pause the activity until calm; demonstrate safe hands before returning.'],['Care crew','Ask with help if the other person needs space or help.','Offer appropriate help or space; respect their answer.'],['Practice the words','Practice saying stop or help instead of hitting.','Role-play asking for space, a turn or adult help.'],['Repair the damage','Help fix what was knocked over or damaged, safely.','Help restore anything affected by your actions, with adult guidance.'],['Safe play redo','Practice the same play with a grown-up and safe hands.','Demonstrate safe play before the adult decides whether play can resume.'],['Space to reset','Choose a different safe activity with a grown-up for now.','Switch to a separate safe activity until shared play can resume safely.']]],
+words:['Insults, yelling or disrespectful words','Feelings are allowed. Set a boundary on hurtful words, not on expressing disagreement.',[
+['Respectful remix','Say what you wanted again without hurtful words.','Restate your point respectfully, even if you disagree.'],['Pause the conversation','Take a calm break with help, then try the words again.','Pause the conversation until you can speak respectfully.'],['Kind repair','Offer a kind action if the person wants it.','Offer a sincere repair or apology when ready; respect their response.'],['Volume detective','Practice an indoor voice with your grown-up.','Practice asking for what you need at an appropriate volume.'],['Feeling translator','Name your feeling and ask for help.','Explain your feeling, what you need and a respectful request.'],['Try the scene again','Act out a better way to say it with a grown-up.','Replay the situation with different words and explain the difference.']]],
+mess:['Refusing cleanup or making an intentional mess','Match cleanup to what the child can safely do. Accidental spills need help, not punishment.',[
+['Cleanup crew','Put the things you used back with help.','Return everything you used to its proper place.'],['Sorting challenge','Sort your scattered things into their baskets.','Sort and organize the items you scattered.'],['Restore the zone','Help put the affected area back together.','Restore the affected area before the next activity.'],['Toy rest stop','The toy you misused rests until you can use it properly.','Put the misused toy away until an adult approves safe use.'],['Finish before fun','Finish your part of cleanup before optional play.','Finish the agreed cleanup before moving to another activity.'],['Cleanup captain','Choose a cleanup song and finish with help.','Choose a cleanup method and complete your part without reminders if possible.']]],
+share:['Fighting over toys or taking turns','Do not require a child to surrender personal belongings. Apply fair rules to shared toys.',[
+['Toy rest stop','The shared toy rests until fair turns are ready.','Pause the disputed shared toy until a fair plan is agreed.'],['Turn timer','Practice taking turns with a short timer.','Agree on turn lengths and follow the timer.'],['Return it','Give back the item you grabbed. Ask before taking it.','Return the item and ask permission before using it.'],['Different choice','Choose another toy while you wait.','Choose a different activity until your turn.'],['Fair play plan','Ask a grown-up to help make a fair plan.','Suggest a fair solution and check that both children agree.'],['Practice asking','Practice saying can I have a turn next?','Practice asking, waiting and accepting no when appropriate.']]],
+truth:['Hiding a mistake or knowingly lying','Stay calm and distinguish imagination, confusion and fear from deliberate deception.',[
+['Truth retry','Tell the story again with help.','Explain what actually happened, without adding blame.'],['Fix the problem','Help correct the mistake you tried to hide.','Take a practical step to correct the underlying mistake.'],['Find & return','Return anything you hid, with help, if relevant.','Return or locate any item involved, if relevant.'],['Ask for help','Practice saying I made a mistake and need help.','Practice reporting a mistake promptly and asking for help.'],['Trust practice','Do one small related task with your grown-up.','Complete one agreed related task to restore trust.'],['Story replay','Act out telling the truth safely.','Explain what made honesty difficult and practice a better response.']]],
+property:['Misusing or deliberately damaging belongings','Remove dangerous items immediately. No child handles broken glass, chemicals or sharp objects.',[
+['Repair crew','Help an adult with a safe part of the repair.','Help with an age-appropriate part of repairing the item.'],['Item rest stop','The item rests until it can be used safely.','Pause access to the misused item until safe use is demonstrated.'],['Return to owner','Return the item and ask before using it.','Return the belonging and acknowledge its owner’s permission.'],['Safe use demo','Show your grown-up the correct way to use it.','Demonstrate correct use before getting access again.'],['Restore the space','Help tidy the safe parts of the affected area.','Restore the affected area with appropriate adult supervision.'],['Make a repair plan','Choose a safe way to help fix the mistake.','Suggest a realistic repair or restoration step with an adult.']]],
+routine:['Refusing an established routine','Check for tiredness, sensory discomfort, hunger or difficulty. Essential care is never withheld.',[
+['First then','Finish the small routine step before optional play.','Complete the agreed routine before optional entertainment.'],['Routine replay','Practice the missed step together.','Return to the missed step and finish it.'],['Pick your method','Choose one of two acceptable ways to finish.','Choose the order of flexible steps and complete them.'],['Tiny steps','Do one small step at a time with a grown-up.','Break the routine into steps and check them off.'],['Reset and finish','Take a brief supported break and try again.','Take a short reset, then finish the routine with help if needed.'],['Ready station','Help put your routine supplies where they belong.','Prepare the items needed for the next routine, then finish this one.']]],
+screen:['Breaking screen or game rules','Use previously explained screen limits. Never remove essential communication or accessibility tools.',[
+['Screen pause','End the current optional screen session.','End the current optional screen session at the agreed boundary.'],['Device parking','Return the device to its charging spot.','Return the device to its agreed storage place.'],['Switch activities','Choose a non-screen activity with help.','Choose a non-screen activity for the rest of this session.'],['Rule replay','Practice stopping when the timer rings.','Explain the screen rule and demonstrate stopping on time.'],['Reset the setup','Help restore the device or game settings you changed.','With an adult, restore settings or the game setup you misused.'],['Next session plan','Agree with your grown-up on the next screen time.','State the rule for the next planned session and agree on a stopping cue.']]],
+safety:['Breaking a safety rule','Adult intervention comes first. Do not spin during danger; supervision and safety boundaries are mandatory.',[
+['Safety redo','Practice the safe action with a grown-up.','Demonstrate the safe procedure under supervision.'],['Pause unsafe play','Stop the unsafe activity and choose a safe one.','Pause the unsafe activity until an adult confirms it is safe.'],['Safety helper','Point out the safe place to stand or play.','Identify the hazard and explain the safer alternative.'],['Ask first','Practice asking an adult before doing the activity.','Practice getting permission or help before the activity.'],['Stay together','Do the activity only alongside a grown-up for now.','Use adult supervision for the activity until safe behavior is established.'],['Safe route','Walk through the safe route or boundary with help.','Show the correct boundary or route and explain why it matters.']]],
+interrupt:['Repeated interrupting or grabbing attention','Children may interrupt for urgent needs. Teach a replacement signal rather than withholding attention.',[
+['Wait signal','Practice placing a hand on your grown-up’s arm and waiting briefly.','Agree on a signal and practice waiting for acknowledgment.'],['Conversation redo','Practice saying excuse me and taking a turn.','Restart the conversation using an agreed turn-taking signal.'],['Listening turn','Listen while someone finishes a short sentence.','Let the other person finish, then share your thought.'],['Ask for attention','Practice asking can you help me?','Use a respectful request and agree when the adult can respond.'],['Turn game','Practice short speaking turns together.','Take turns sharing one thought each without interrupting.'],['Repair the moment','Let the person finish what they were saying.','Invite the interrupted person to finish before you speak.']]],
+reward:['Positive choices','Celebrate effort, honesty, kindness and repair. Rewards are optional and never replace ordinary affection.',[
+['DJ of the day','Pick a family song.','Choose a family song or short playlist.'],['Story boss','Choose the next story.','Choose the next family read-aloud.'],['Game captain','Pick a short family game.','Choose and lead a short family game.'],['Dance party','Choose a dance song together.','Lead a family dance break.'],['Creative director','Pick a drawing activity.','Choose a shared creative project.'],['Special helper','Choose a fun helper job with an adult.','Choose a meaningful helper role.'],['Family choice','Choose between two family activities.','Choose a family activity from adult-approved options.'],['High-five parade','Choose a high five or celebration gesture.','Choose your own celebration gesture.']]]
+};
+
+const BANDS = {2:'2–3',4:'4–5',6:'6–8',9:'9–12',13:'13–15',16:'16–17'};
+const BAND_KEYS = Object.keys(BANDS);
+const REVIEW_STATUS = 'draft-unreviewed'; // No professional review yet; do not release commercially before review.
+
+// Calm / regulation activities. [title, kind, steps by band group: young(2-5), mid(6-12), teen(13-17)]
+const CALM = [
+ {id:'bubble',title:'Bubble breath',kind:'breathe',inhale:4,exhale:6,young:'Smell the flower, blow the bubble. Slow and gentle.',mid:'Breathe in through your nose, out slowly like blowing a bubble.',teen:'Slow nasal inhale, longer exhale. Let your shoulders drop.'},
+ {id:'box',title:'Square breath',kind:'breathe',inhale:4,exhale:4,hold:4,young:'Trace a square with your finger: up, across, down, across.',mid:'In for 4, hold 4, out for 4, hold 4.',teen:'Box breathing: 4-4-4-4. Stop if you feel dizzy.'},
+ {id:'senses',title:'5-4-3-2-1 look-around',kind:'steps',young:['Find 3 things you can see.','Find 2 things you can touch.','Find 1 thing you can hear.'],mid:['5 things you can see','4 things you can touch','3 things you can hear','2 things you can smell','1 thing you can taste or a slow breath'],teen:['5 things you see','4 you can feel','3 you hear','2 you smell','1 breath']},
+ {id:'squeeze',title:'Squeeze and melt',kind:'steps',young:['Squeeze your hands like lemons.','Now let them melt like jelly.','Squeeze your tummy like a turtle.','Melt again.'],mid:['Squeeze fists for 5 seconds.','Release and notice the difference.','Shoulders up to ears, then drop.','Scrunch your face, then relax.'],teen:['Tense hands, then release.','Tense shoulders, then release.','Tense legs, then release.','Notice what changed.']},
+ {id:'cuddle',title:'Comfort corner',kind:'steps',young:['Pick a cozy spot.','Choose a comfort item or a hug.','Breathe with your grown-up.'],mid:['Choose a quiet spot you like.','Pick something calming: a book, a drawing, a stretch.','Come back when your body feels ready.'],teen:['Take space somewhere safe and let the adult know where you are.','Do something low-stimulation.','Tell the adult when you are ready to talk.']}
+];
+const FEELINGS = [
+ {id:'happy',label:'Happy',color:'#F4B84D',emoji:'😊'},{id:'calm',label:'Calm',color:'#3D7765',emoji:'😌'},
+ {id:'sad',label:'Sad',color:'#8E9CD8',emoji:'😢'},{id:'mad',label:'Mad',color:'#E47D69',emoji:'😠'},
+ {id:'worried',label:'Worried',color:'#8E9CD8',emoji:'😟'},{id:'tired',label:'Tired',color:'#B9A98E',emoji:'😴'},
+ {id:'silly',label:'Silly',color:'#F4B84D',emoji:'🤪'},{id:'unsure',label:'Not sure',color:'#B9A98E',emoji:'🤔'}
+];
+// Needs that route to support, never to a consequence.
+const NEEDS = ['Hungry or thirsty','Tired or overwhelmed','Too loud / too busy','Needs a hug or closeness','Needs help — it was too hard','Something hurts'];
+
+const REFLECT = {
+ young:['What happened?','How did your body feel?','What could we try next time?'],
+ mid:['What happened?','Who was affected, and how might they feel?','What did you need in that moment?','What will you try next time?'],
+ teen:['What happened, from your point of view?','What were you feeling and needing?','Who was affected and how?','What would a better response look like, and what support would help?']
+};
+const NEXT_TIME = {
+ young:['Use my words','Ask for help','Take a breath','Take a turn','Gentle hands'],
+ mid:['Use calm words','Ask for a break','Ask for help','Take a breath first','Offer a fix','Say what I need'],
+ teen:['Name what I need','Ask for space respectfully','Pause before replying','Offer a repair','Ask for support','Talk it through later']
+};
+// Repair offers: always invitations, never forced; "not ready yet" is a valid choice.
+const REPAIR = {
+ young:['Give a hug if they want one','Draw a picture to share','Help fix it together','Ask: do you want help?'],
+ mid:['Ask: what would help you feel better?','Say what I will do differently','Help fix or replace what was affected','Offer to play or sit together'],
+ teen:['Check in privately','Say what I understand about the impact','Offer a proportionate repair','Agree on a plan to prevent a repeat']
+};
+const ADULT_MODEL = ['I paused before responding.','I named my own feeling out loud if it helped.','I described the behavior, not the child’s character.','I checked for an unmet need first.','I stayed connected: the child is not in trouble for having feelings.'];
+
+const MEETING = [
+ {h:'Appreciations',t:'Each person shares one thing they appreciated this week.'},
+ {h:'What is working',t:'What is going well in our home routines?'},
+ {h:'One thing to adjust',t:'Pick one routine or rule to talk about. Everyone gets a turn to speak.'},
+ {h:'Our plan',t:'Agree on one small change and how we will check back.'},
+ {h:'Something fun',t:'Choose a family activity for the week.'}
+];
+const DEFAULT_RULES = ['We use gentle hands and kind words.','We ask for a minute when we need one.','We fix things together.','Feelings are always okay; hurting is not.'];
+
+// Free / premium boundaries. Billing is NOT active in this build; premium is a local preview toggle only.
+const PLAN = {
+ free:{profiles:2,customActivities:3,meetingPlanner:false},
+ premium:{profiles:8,customActivities:50,meetingPlanner:true}
+};
+if (typeof window!=='undefined') Object.assign(window,{ACTIVITIES,BANDS,BAND_KEYS,CALM,FEELINGS,NEEDS,REFLECT,NEXT_TIME,REPAIR,ADULT_MODEL,MEETING,DEFAULT_RULES,PLAN,REVIEW_STATUS});
+if (typeof module!=='undefined') module.exports={ACTIVITIES,BANDS,BAND_KEYS,CALM,FEELINGS,NEEDS,REFLECT,NEXT_TIME,REPAIR,ADULT_MODEL,MEETING,DEFAULT_RULES,PLAN,REVIEW_STATUS};

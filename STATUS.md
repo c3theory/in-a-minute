@@ -1,4 +1,5 @@
-# Gimme a Minute — status and product specification
+# In a Minute — status and product specification
+> v0.2 beta implemented milestones 1, 3 (local), 4 in static form; see PROGRESS.md for evidence and open items. Spec below is retained.
 ## Existing local MVP
 Single-file HTML/CSS/JS, based on the earlier Consequence Club prototype. Age bands 2–3, 4–5, 6–8, 9–12, 13–15, 16–17. Eleven behavior categories with six base activities each; age adaptations are templates, not independently vetted interventions. Reward mode, wheel, mystery cards, direct choice, one-minute optional calming timer, custom options, one nickname per age band, local history, caregiver confirmation and override. Toddler discipline excludes random choice. No PIN, cloud, subscription, service worker or independent profiles for siblings of same age. Local data persistence depends on browser. Do not use this as unsupervised discipline.
 ## Next milestones in order
