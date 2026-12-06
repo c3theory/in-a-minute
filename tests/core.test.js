@@ -59,3 +59,10 @@ test('content has no punitive base activity text',()=>{
   const bad=/spank|hit them|push-?ups|no dinner|alone in|shame/i;
   for(const v of Object.values(D.ACTIVITIES)) for(const m of v[2]) assert.ok(!bad.test(m.join(' ')),m[0]);
 });
+test('cloud payload strips PIN, subscription cache, notes and sync metadata; premium via subscription',()=>{
+  const s=C.emptyState();s.settings.pinHash='abc';s.sub={status:'active'};s.history=[{pid:'a',note:'secret',mode:'reward',at:new Date().toISOString()}];s.meetings=[{date:'d',notes:'private'}];s.sync.enabled=true;
+  const p=C.cloudPayload(s);assert.ok(!JSON.stringify(p).includes('abc')&&!JSON.stringify(p).includes('secret')&&!JSON.stringify(p).includes('private'));assert.equal(p.sub,undefined);assert.equal(p.sync,undefined);
+  assert.equal(s.history[0].note,'secret'); // original untouched
+  assert.equal(C.isPremium(s),true);s.sub={status:'canceled'};assert.equal(C.isPremium(s),false);
+  const m=C.mergeCloud(s,{profiles:[{id:'z',band:6}],settings:{pinHash:'evil'}});assert.equal(m.settings.pinHash,'abc');assert.equal(m.profiles[0].id,'z');
+});

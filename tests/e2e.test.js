@@ -5,8 +5,9 @@ const {chromium}=require('playwright');
 const ROOT=path.join(__dirname,'..');
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
 let server,base,browser;
+const CSP=JSON.parse(fs.readFileSync(path.join(ROOT,'vercel.json'),'utf8')).headers[0].headers.find(h=>h.key==='Content-Security-Policy').value; // tests run under the production CSP
 test.before(async()=>{
-  server=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/')u='/index.html';const f=path.join(ROOT,u);if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r)});
+  server=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);if(u==='/api/config'){r.writeHead(200,{'content-type':'application/json'});return r.end('{}')}if(u==='/')u='/index.html';const f=path.join(ROOT,u);if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream','content-security-policy':CSP});fs.createReadStream(f).pipe(r)});
   await new Promise(r=>server.listen(0,r));base='http://localhost:'+server.address().port+'/';
   browser=await chromium.launch();
 });
@@ -35,15 +36,15 @@ test('full reset flow: wheel pointer matches mission, reflect, repair, history s
   await pg.click('#spin');await pg.waitForSelector('#mission');
   const title=await pg.textContent('#mission');
   // verify canvas rotation put the chosen segment under the pointer (re-derive from option list)
-  const res=await pg.evaluate(()=>{const s=__iam.state;const p=s.profiles[0];return {n:ACTIVITIES.listen[2].length}});
+  const res=await pg.evaluate(()=>{const s=__gam.state;const p=s.profiles[0];return {n:ACTIVITIES.listen[2].length}});
   const idx=await pg.evaluate(t=>ACTIVITIES.listen[2].findIndex(m=>m[0]===t),title);assert.equal(idx,Math.floor(.62*res.n));
   await pg.click('#done');await pg.click('[aria-label="How do you feel?"] button >> nth=2');
   await pg.getByRole('button',{name:'Ask for help'}).click();await pg.click('#toRepair');
   await pg.getByRole('button',{name:'Not ready yet — that’s okay'}).click();
   await pg.click('#finish');await confirmDlg(pg,'Confirm');
   await pg.waitForSelector('#again');
-  const st=await pg.evaluate(()=>__iam.state);assert.equal(st.history.length,1);assert.equal(st.history[0].pid,st.profiles[0].id);assert.equal(st.history[0].mission,title);assert.equal(st.history[0].feeling,'sad');assert.equal(st.history[0].note,'');
-  await pg.reload();const st2=await pg.evaluate(()=>__iam.state);assert.equal(st2.history.length,1);
+  const st=await pg.evaluate(()=>__gam.state);assert.equal(st.history.length,1);assert.equal(st.history[0].pid,st.profiles[0].id);assert.equal(st.history[0].mission,title);assert.equal(st.history[0].feeling,'sad');assert.equal(st.history[0].note,'');
+  await pg.reload();const st2=await pg.evaluate(()=>__gam.state);assert.equal(st2.history.length,1);
   // other child has no history
   await pg.getByRole('button',{name:/Switch child/}).click();await pg.getByRole('dialog').getByRole('button',{name:/Moss/}).click();
   await pg.getByRole('button',{name:'Together'}).click();
@@ -86,7 +87,7 @@ test('parent can disable options; only approved options reach child; direct pick
 test('override cancels selection without recording history',async()=>{
   const pg=await mk();await onboard(pg);await approve(pg);await pg.click('#pick');await pg.click('#choices button');await pg.waitForSelector('#mission');
   await pg.click('#override');await confirmDlg(pg,'Cancel it');await pg.waitForSelector('#approve');
-  assert.equal((await pg.evaluate(()=>__iam.state)).history.length,0);
+  assert.equal((await pg.evaluate(()=>__gam.state)).history.length,0);
 });
 test('custom activities: screened, saved, free limit then premium preview',async()=>{
   const pg=await mk();await onboard(pg);await pg.getByRole('button',{name:'Grown-ups'}).click();
@@ -96,22 +97,22 @@ test('custom activities: screened, saved, free limit then premium preview',async
   await pg.fill('#ctitle','Four');await pg.fill('#ctext','Help tidy up together');await pg.click('#addc');
   assert.match(await pg.textContent('#cmsg'),/limit/);
   await pg.check('#premium');await pg.fill('#ctitle','Four');await pg.fill('#ctext','Help tidy up together');await pg.click('#addc');
-  assert.equal((await pg.evaluate(()=>__iam.state)).profiles[0].custom.listen.length,4);
+  assert.equal((await pg.evaluate(()=>__gam.state)).profiles[0].custom.listen.length,4);
   await pg.getByRole('button',{name:'Reset'}).click();await pg.selectOption('#cat','listen');
   assert.ok((await pg.textContent('.optlist')).includes('Help tidy up together'));
 });
 test('free profile limit then premium preview adds more',async()=>{
   const pg=await mk();await onboard(pg,[['A','6'],['B','9']]);await pg.getByRole('button',{name:'Grown-ups'}).click();
   await pg.fill('#pname','C');await pg.click('#addp');assert.match(await pg.textContent('#plannote'),/limit/);
-  await pg.check('#premium');await pg.fill('#pname','C');await pg.click('#addp');assert.equal((await pg.evaluate(()=>__iam.state)).profiles.length,3);
+  await pg.check('#premium');await pg.fill('#pname','C');await pg.click('#addp');assert.equal((await pg.evaluate(()=>__gam.state)).profiles.length,3);
 });
 test('PIN gates grown-up tab and approvals',async()=>{
   const pg=await mk();await onboard(pg,[['Sunny','6']],'1234');
   await pg.getByRole('button',{name:'Grown-ups'}).click();assert.equal(await pg.locator('#unlockpin').count(),1);
   await pg.fill('#unlockpin','0000');await pg.click('#unlock');assert.match(await pg.textContent('main'),/does not match/);
   await pg.fill('#unlockpin','1234');await pg.click('#unlock');await pg.waitForSelector('#export');
-  assert.equal((await pg.evaluate(()=>__iam.state)).settings.pinHash.length,64);
-  assert.ok(!(await pg.evaluate(()=>localStorage.getItem('inaminute-v1'))).includes('1234'));
+  assert.equal((await pg.evaluate(()=>__gam.state)).settings.pinHash.length,64);
+  assert.ok(!(await pg.evaluate(()=>localStorage.getItem('gimmeaminute-v1'))).includes('1234'));
   await pg.getByRole('button',{name:'Reset'}).click();await pg.click('#approve');
   await pg.fill('#dlgpin','9999');await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();
   assert.equal(await pg.locator('#spin').count(),0);
@@ -124,14 +125,14 @@ test('calm: timer, breathing, steps, check-in saves feeling only',async()=>{
   await pg.getByRole('button',{name:'Squeeze and melt'}).click();assert.match(await pg.textContent('#calmstep'),/lemons|Squeeze|Tense/);
   await pg.getByRole('button',{name:'Next',exact:true}).click();
   await pg.getByRole('button',{name:'Mad'}).click();
-  const s=await pg.evaluate(()=>__iam.state);assert.equal(s.checkins[0].feeling,'mad');assert.deepEqual(Object.keys(s.checkins[0]).sort(),['at','feeling','pid']);
+  const s=await pg.evaluate(()=>__gam.state);assert.equal(s.checkins[0].feeling,'mad');assert.deepEqual(Object.keys(s.checkins[0]).sort(),['at','feeling','pid']);
   assert.deepEqual(pg.errs,[]);
 });
 test('reflection note only saved when opted in',async()=>{
   const pg=await mk();await onboard(pg);await approve(pg);await pg.click('#pick');await pg.click('#choices button');await pg.click('#done');
   await pg.fill('#note','private thought');await pg.click('#toRepair');await pg.click('#finish');await confirmDlg(pg,'Confirm');await pg.waitForSelector('#again');
-  assert.equal((await pg.evaluate(()=>__iam.state)).history[0].note,'');
-  assert.ok(!(await pg.evaluate(()=>localStorage.getItem('inaminute-v1'))).includes('private thought'));
+  assert.equal((await pg.evaluate(()=>__gam.state)).history[0].note,'');
+  assert.ok(!(await pg.evaluate(()=>localStorage.getItem('gimmeaminute-v1'))).includes('private thought'));
 });
 test('export excludes pin hash; delete-all wipes storage and returns to onboarding',async()=>{
   const pg=await mk();await onboard(pg,[['Sunny','6']],'1234');await pg.getByRole('button',{name:'Grown-ups'}).click();await pg.fill('#unlockpin','1234');await pg.click('#unlock');
@@ -139,7 +140,7 @@ test('export excludes pin hash; delete-all wipes storage and returns to onboardi
   const txt=fs.readFileSync(await dl.path(),'utf8');const j=JSON.parse(txt);assert.equal(j.settings.pinHash,null);assert.equal(j.profiles[0].name,'Sunny');
   await pg.click('#wipe');await confirmDlg(pg,'Delete all',null).catch(()=>{});
   await pg.fill('#dlgpin','1234');await pg.getByRole('dialog').getByRole('button',{name:'Delete all'}).click();
-  await pg.waitForSelector('text=Let’s set up');assert.equal(await pg.evaluate(()=>localStorage.getItem('inaminute-v1')),null);
+  await pg.waitForSelector('text=Let’s set up');assert.equal(await pg.evaluate(()=>localStorage.getItem('gimmeaminute-v1')),null);
 });
 test('responsive + accessibility basics at 320, 390 and 1024 widths on every tab',async()=>{
   for(const w of [320,390,1024]){
@@ -160,10 +161,10 @@ test('reduced motion: spin resolves quickly',async()=>{
 test('PWA: manifest valid, service worker caches, works offline',async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:800}});const pg=await ctx.newPage();
   await pg.goto(base);await pg.evaluate(()=>navigator.serviceWorker.ready);await pg.waitForTimeout(800);
-  const m=await pg.evaluate(async()=>(await fetch('manifest.webmanifest')).json());assert.equal(m.name,'In a Minute');assert.ok(m.icons.length>=3);
+  const m=await pg.evaluate(async()=>(await fetch('manifest.webmanifest')).json());assert.equal(m.name,'Gimme a Minute');assert.ok(m.icons.length>=3);
   for(const i of m.icons){const r=await pg.evaluate(async u=>(await fetch(u)).status,i.src);assert.equal(r,200,i.src)}
   await pg.reload();await pg.waitForTimeout(500);await ctx.setOffline(true);await pg.reload();
-  await pg.waitForSelector('text=Let’s set up');assert.match(await pg.title(),/In a Minute/);
+  await pg.waitForSelector('text=Let’s set up');assert.match(await pg.title(),/Gimme a Minute/);
   await ctx.close();
 });
 test('storage failure: app still runs and warns',async()=>{

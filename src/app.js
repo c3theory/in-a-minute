@@ -1,12 +1,13 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const KEY='inaminute-v1';
+const KEY='gimmeaminute-v1';
 let memOnly=false, state, tab='reset', unlocked=false, flow=null, calm={}, onb={step:0,kids:[]};
 
 // ---------- storage ----------
-function load(){ try{ const r=localStorage.getItem(KEY); return Core.migrate(r?JSON.parse(r):null);}catch(e){ memOnly=true; return Core.emptyState(); } }
-function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); $('storeWarn').hidden=true; }catch(e){ $('storeWarn').hidden=false; } }
+function load(){ try{ let r=localStorage.getItem(KEY); if(!r){ r=localStorage.getItem('inaminute-v1'); if(r){ localStorage.setItem(KEY,r); localStorage.removeItem('inaminute-v1'); } } return Core.migrate(r?JSON.parse(r):null);}catch(e){ memOnly=true; return Core.emptyState(); } }
+function persist(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); $('storeWarn').hidden=true; }catch(e){ $('storeWarn').hidden=false; } }
+function save(){ state.updatedAt=Date.now(); persist(); scheduleSync(); }
 async function hashPin(p){ const s='iam:'+p; if(window.crypto&&crypto.subtle){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); } let h=5381; for(const c of s) h=((h<<5)+h+c.charCodeAt(0))|0; return 'x'+h; }
 
 // ---------- dom helpers ----------
@@ -38,7 +39,7 @@ function shell(){
   const on=state.onboarded&&state.profiles.length; $('top').hidden=!on; $('tabs').hidden=!on;
   if(!on) return;
   const p=active();
-  $('who').replaceChildren(h('button',{class:'small who',type:'button','aria-label':'Switch child. Now: '+(p.name||'Child'),onclick:switchChild},h('span',{class:'avatar','aria-hidden':'true'},(p.name||'?')[0].toUpperCase()),p.name+' · '+BANDS[p.band]));
+  $('who').replaceChildren(h('button',{class:'small who',type:'button','aria-label':p.name+' · '+BANDS[p.band]+'. Switch child',onclick:switchChild},h('span',{class:'avatar','aria-hidden':'true','data-l':(p.name||'?')[0].toUpperCase()}),p.name+' · '+BANDS[p.band]));
   $('tabs').replaceChildren(...TABS.map(([k,l])=>h('button',{type:'button','aria-current':tab===k?'page':null,onclick:()=>go(k)},h('span',{html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[k]+'</svg>'}),l)));
 }
 async function switchChild(){
@@ -58,8 +59,8 @@ function render(){
 function dialSvg(cls){ return h('span',{class:cls,html:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F4B84D"/><path d="M24 24V7a17 17 0 0 1 14.7 8.5z" fill="#E47D69"/><circle cx="24" cy="24" r="21" fill="none" stroke="#243B33" stroke-width="2.5"/><circle cx="24" cy="24" r="3" fill="#243B33"/></svg>'}); }
 function viewOnboarding(){
   const s=onb.step, W=h('div',{class:'onb'}), next=(label,fn,dis)=>h('button',{class:'primary wide',type:'button',disabled:dis,onclick:fn},label), back=()=>h('button',{class:'ghost wide',type:'button',onclick:()=>{onb.step--;render();}},'Back');
-  const dots=h('div',{class:'stepper','aria-label':'Step '+(s+1)+' of 5'},[0,1,2,3,4].map(i=>h('i',{class:i<=s?'on':''})));
-  if(s===0) W.append(dialSvg('bigdial'),h('h1',{style:'text-align:center'},'In a Minute'),h('p',{style:'text-align:center;font-size:1.2rem'},'Pause. Reflect. Repair. Try again.'),h('p',{class:'note',style:'text-align:center'},'A playful reset for families. Feelings are always okay. Hurting and breaking things are not. Everyone gets a fresh start.'),next('Let’s set up',()=>{onb.step=1;render();}));
+  const dots=h('div',{class:'stepper',role:'img','aria-label':'Step '+(s+1)+' of 5'},[0,1,2,3,4].map(i=>h('i',{class:i<=s?'on':''})));
+  if(s===0) W.append(dialSvg('bigdial'),h('h1',{style:'text-align:center'},'Gimme a Minute'),h('p',{style:'text-align:center;font-size:1.2rem'},'Pause. Reflect. Repair. Try again.'),h('p',{class:'note',style:'text-align:center'},'A playful reset for families. Feelings are always okay. Hurting and breaking things are not. Everyone gets a fresh start.'),next('Let’s set up',()=>{onb.step=1;render();}));
   if(s===1) W.append(dots,h('h2',{},'How it works'),
     h('div',{class:'card sky'},h('h3',{},'1 · Pause'),h('p',{},'Anyone can ask for a minute. Calm tools help bodies settle first.')),
     h('div',{class:'card sun'},h('h3',{},'2 · Choose & do'),h('p',{},'A grown-up approves the options. Then the child spins, picks or chooses a way to make it right.')),
@@ -152,7 +153,7 @@ function viewMission(w){
 }
 function viewReflect(w){
   const f=flow,g=grp();
-  const feel=h('div',{class:'feel',role:'group','aria-label':'How do you feel?'},FEELINGS.map(x=>h('button',{type:'button','aria-pressed':f.feeling===x.id,style:f.feeling===x.id?'background:'+x.color:'',onclick:()=>{f.feeling=x.id;render();}},h('span',{},x.emoji),x.label)));
+  const feel=h('div',{class:'feel',role:'group','aria-label':'How do you feel?'},FEELINGS.map(x=>h('button',{type:'button','aria-pressed':f.feeling===x.id,onclick:()=>{f.feeling=x.id;render();}},h('span',{},x.emoji),x.label)));
   const nxt=h('div',{class:'chips',role:'group','aria-label':'Next time I could'},NEXT_TIME[g].map(t=>h('button',{class:'chip',type:'button','aria-pressed':f.next.includes(t),onclick:()=>{f.next=f.next.includes(t)?f.next.filter(z=>z!==t):[...f.next,t];render();}},t)));
   const note=h('textarea',{id:'note',rows:2,maxlength:200,'aria-label':'Optional note',oninput:e=>f.note=e.target.value},f.note);
   w.append(stepper(3),h('h1',{},'Let’s think it over'),h('p',{class:'note'},'Optional. Talk about these together. Nothing here is a test.'),
@@ -253,25 +254,95 @@ function viewGrown(){
     h('label',{for:'ccat'},'Category'),csel,h('label',{for:'ctitle'},'Name'),ct,h('label',{for:'ctext'},'What should they do?'),cx,
     h('button',{class:'wide',id:'addc',type:'button',onclick:()=>{ const v=Core.validateCustom(ct.value,cx.value); if(!v.ok){cm.textContent=v.error;return;} if(!Core.canAddCustom(state)){cm.textContent='Free plan limit reached ('+Core.can(state,'customActivities')+').';return;} const k=csel.value; if(Core.allOptions(p,p.band,k==='reward'?'reward':'discipline',k).length>=12){cm.textContent='Maximum 12 per category.';return;} (p.custom[k]??=[]).push([ct.value.trim(),cx.value.trim(),cx.value.trim()]); save(); render(); say('Activity added.'); }},'Add activity'),cm,h('p',{class:'note'},'Turn existing options on or off from the Reset tab, where you preview them.')));
   // plan
-  w.append(h('div',{class:'card sun'},h('h3',{},'Plans'),h('p',{class:'note'},'Billing is not active. Premium is a local preview so you can see the boundaries.'),
+  w.append(h('div',{class:'card sun'},h('h3',{},'Plans'),h('p',{class:'note'},'Free vs Premium boundaries. Premium unlocks through a Stripe test-mode subscription (signed-in parents) or the local preview below. No live billing.'),
     h('div',{class:'plan'},h('div',{},h('strong',{},'Free'),h('ul',{},h('li',{},'All calm tools & reset wheel'),h('li',{},'2 child profiles'),h('li',{},'3 custom activities'),h('li',{},'Export & delete data'))),h('div',{},h('strong',{},'Premium'),h('ul',{},h('li',{},'Up to 8 profiles'),h('li',{},'More custom activities'),h('li',{},'Family meeting planner'),h('li',{},'Future: more content')))),
-    h('label',{class:'check'},h('input',{type:'checkbox',id:'premium',checked:state.settings.tier==='premium',onchange:e=>{ state.settings.tier=e.target.checked?'premium':'free'; save(); render(); }}),h('span',{},'Preview Premium features (no payment)')),h('p',{class:'note',id:'plannote',role:'status'})));
+    h('label',{class:'check'},h('input',{type:'checkbox',id:'premium',checked:state.settings.tier==='premium',onchange:e=>{ state.settings.tier=e.target.checked?'premium':'free'; save(); render(); }}),h('span',{},'Preview Premium on this device (no payment)')),h('p',{class:'note',id:'plannote',role:'status'})));
+  w.append(accountCard());
   // privacy
   const pin=h('input',{type:'password',inputmode:'numeric',id:'newpin',maxlength:8,'aria-label':'New PIN',autocomplete:'new-password'});
-  w.append(h('div',{class:'card'},h('h3',{},'Privacy & data'),h('p',{class:'note'},'Stored on this device only: nicknames, age bands, completed activities, optional notes. No accounts, ads, analytics or network calls.'),
+  w.append(h('div',{class:'card'},h('h3',{},'Privacy & data'),h('p',{class:'note'},'On this device: nicknames, age bands, completed activities, optional notes. In the cloud only if you sign in and turn sync on (never notes). No ads, analytics or tracking. '),
     h('label',{for:'newpin'},state.settings.pinHash?'Change PIN (4–8 digits)':'Set a PIN (4–8 digits, optional)'),pin,h('div',{class:'row'},h('button',{class:'grow',id:'setpin',type:'button',onclick:async()=>{ if(!/^\d{4,8}$/.test(pin.value)){say('PIN must be 4 to 8 digits.');return;} state.settings.pinHash=await hashPin(pin.value); unlocked=true; save(); render(); say('PIN saved.'); }},'Save PIN'),state.settings.pinHash?h('button',{class:'grow',type:'button',onclick:async()=>{ if(!await ask('Remove PIN?','Anyone using this device will be able to open grown-up controls.',{confirm:'Remove',pin:true})) return; state.settings.pinHash=null; save(); render(); }},'Remove PIN'):null),
-    h('p',{class:'note'},'The PIN is a local convenience, not real security.'),
-    h('button',{class:'wide',id:'export',type:'button',onclick:()=>{ const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify({...state,settings:{...state.settings,pinHash:null}},null,2)],{type:'application/json'})),download:'in-a-minute-export.json'}); document.body.append(a); a.click(); a.remove(); say('Export downloaded.'); }},'Export my data (JSON)'),
+    h('p',{class:'note'},'The PIN is a local convenience, not real security. ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Read the privacy notice'),'.'),
+    h('button',{class:'wide',id:'export',type:'button',onclick:()=>{ const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify({...state,settings:{...state.settings,pinHash:null}},null,2)],{type:'application/json'})),download:'gimme-a-minute-export.json'}); document.body.append(a); a.click(); a.remove(); say('Export downloaded.'); }},'Export my data (JSON)'),
     h('button',{class:'wide',id:'clearh',type:'button',onclick:async()=>{ if(!await ask('Clear history?','Deletes all history and check-ins for every child on this device.',{confirm:'Clear',pin:true})) return; state.history=[]; state.checkins=[]; save(); render(); }},'Clear history'),
-    h('button',{class:'wide danger',id:'wipe',type:'button',onclick:async()=>{ if(!await ask('Delete everything?','Removes all profiles, history, rules and settings from this device. This cannot be undone.',{confirm:'Delete all',pin:true})) return; try{localStorage.removeItem(KEY);}catch(e){} state=Core.emptyState(); flow=null; onb={step:0,kids:[]}; unlocked=false; tab='reset'; render(); }},'Delete all data')));
+    h('button',{class:'wide danger',id:'wipe',type:'button',onclick:async()=>{ if(!await ask('Delete everything?','Removes all profiles, history, rules and settings from this device and signs you out. Your cloud copy and account are not deleted; use Delete account for that. This cannot be undone.',{confirm:'Delete all',pin:true})) return; try{ await Cloud.signOut(); }catch(e){} try{localStorage.removeItem(KEY);}catch(e){} state=Core.emptyState(); flow=null; onb={step:0,kids:[]}; unlocked=false; tab='reset'; render(); }},'Delete all data')));
   // about
-  w.append(h('div',{class:'card pine'},h('h3',{},'About these activities'),h('p',{class:'note'},'Principles: no physical punishment, isolation, shame, deprivation of food, sleep, comfort, medical or accessibility needs, forced exercise or fear. Needs and safety come before consequences. Feelings are never punished. Apologies are never forced.'),h('p',{class:'note'},'Activity wording is a beta draft and has not yet been reviewed by a child-development professional. Not for unsupervised use. Version 0.2 beta.')));
+  w.append(h('div',{class:'card pine'},h('h3',{},'About these activities'),h('p',{class:'note'},'Principles: no physical punishment, isolation, shame, deprivation of food, sleep, comfort, medical or accessibility needs, forced exercise or fear. Needs and safety come before consequences. Feelings are never punished. Apologies are never forced.'),h('p',{class:'note'},'Activity wording is a beta draft and has not yet been reviewed by a child-development professional. Not for unsupervised use. Version 0.3 beta.')));
   return w;
 }
+
+
+// ---------- cloud (optional; parent accounts only) ----------
+let cloudOn=false, syncTimer=null, cmsg='', cbusy=false;
+const subLabel=()=>Core.isPremium(state)&&state.sub&&state.sub.status?('Premium · '+state.sub.status+(state.sub.cancel_at_period_end?' (ends '+new Date(state.sub.current_period_end).toLocaleDateString()+')':'')):(state.settings.tier==='premium'?'Premium preview on this device':'Free');
+async function cloudInit(){
+  cloudOn=await Cloud.init();
+  if(cloudOn&&Cloud.user()){ await refreshSub(); if(state.sync.enabled) syncNow(); }
+  if(/[?&]billing=success/.test(location.search)){ history.replaceState(null,'',location.pathname); await refreshSub(); cmsg='Thanks! Your test-mode subscription is being activated.'; }
+  if(tab==='grown'&&!flowBusy()) render();
+}
+const flowBusy=()=>!!document.querySelector('dialog[open]');
+async function refreshSub(){ try{ state.sub=await Cloud.subscription(); persist(); }catch(e){} }
+function scheduleSync(){ if(!(cloudOn&&Cloud.user()&&state.sync.enabled)) return; clearTimeout(syncTimer); syncTimer=setTimeout(()=>syncNow(),2000); }
+async function pushNow(){ const r=await Cloud.push(Core.cloudPayload(state)); state.sync.lastRemoteAt=r&&r.updated_at||null; state.sync.lastSyncAt=Date.now(); persist(); cmsg='Synced '+new Date().toLocaleTimeString()+'.'; }
+async function syncNow(){
+  if(cbusy||!Cloud.user()) return; if(!navigator.onLine){ cmsg='Offline. Changes will sync when you are back online.'; return; }
+  cbusy=true;
+  try{
+    const remote=await Cloud.pull();
+    if(!remote){ if(state.profiles.length) await pushNow(); }
+    else if(state.sync.lastRemoteAt===remote.updated_at){ if(state.profiles.length) await pushNow(); }
+    else if(!state.profiles.length){ state=Core.mergeCloud(state,remote.data); state.onboarded=state.profiles.length>0; state.sync.lastRemoteAt=remote.updated_at; state.sync.lastSyncAt=Date.now(); persist(); cmsg='Loaded your family from the cloud.'; flow=null; render(); }
+    else if(await ask('Cloud copy found','A different saved copy of this family exists in your account. Use the cloud copy and replace what is on this device?',{confirm:'Use cloud copy',cancel:'Not now'})){ state=Core.mergeCloud(state,remote.data); state.sync.lastRemoteAt=remote.updated_at; state.sync.lastSyncAt=Date.now(); persist(); flow=null; cmsg='Loaded the cloud copy.'; render(); }
+    else if(await ask('Replace the cloud copy?','Keep this device’s data and overwrite the copy in your account.',{confirm:'Overwrite cloud',cancel:'Do nothing'})){ await pushNow(); }
+    else cmsg='Sync paused: choose which copy to keep.';
+  }catch(e){ cmsg='Sync failed: '+e.message; }
+  cbusy=false; if(tab==='grown'&&!document.querySelector('dialog[open]')) render();
+}
+function accountCard(){
+  const c=h('div',{class:'card',id:'account'},h('h3',{},'Parent account & cloud sync'));
+  const msg=h('p',{class:'note',id:'cloudmsg',role:'status'},cmsg); const set=m=>{ cmsg=m; msg.textContent=m; };
+  if(!cloudOn){ c.append(h('p',{class:'note'},'Cloud accounts are not set up in this build. Everything works offline on this device, and nothing is sent anywhere.'),msg); return c; }
+  const u=Cloud.user();
+  if(!u){
+    const em=h('input',{type:'email',id:'acct-email',autocomplete:'email',inputmode:'email'}), pw=h('input',{type:'password',id:'acct-pw',autocomplete:'current-password',minlength:8}), ok=h('input',{type:'checkbox',id:'acct-ok'});
+    const run=fn=>async()=>{ if(!em.value.includes('@')||pw.value.length<8){ set('Enter an email and a password of at least 8 characters.'); return; } try{ set('Working…'); await fn(); }catch(e){ set(e.message||'Something went wrong.'); } };
+    c.append(h('p',{class:'note'},'Optional. For parents and guardians only; children never create accounts. Without an account, data stays on this device.'),
+      h('label',{for:'acct-email'},'Parent email'),em,h('label',{for:'acct-pw'},'Password (8+ characters)'),pw,
+      h('div',{class:'row',style:'margin-top:10px'},h('button',{class:'primary grow',id:'signin',type:'button',onclick:run(async()=>{ await Cloud.signIn(em.value.trim(),pw.value); await refreshSub(); cmsg='Signed in.'; render(); })},'Sign in')),
+      h('label',{class:'check',for:'acct-ok'},ok,h('span',{},'I am a parent or guardian (18+). I have read the ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'privacy notice'),'.')),
+      h('button',{class:'wide',id:'signup',type:'button',onclick:run(async()=>{ if(!ok.checked){ set('Please confirm you are a parent or guardian.'); return; } const r=await Cloud.signUp(em.value.trim(),pw.value); if(r.signedIn){ cmsg='Account created.'; render(); } else set('Check your email to confirm your account, then sign in.'); })},'Create parent account'),
+      h('button',{class:'ghost wide',id:'recover',type:'button',onclick:async()=>{ if(!em.value.includes('@')){ set('Enter your email first.'); return; } try{ await Cloud.recover(em.value.trim()); }catch(e){} set('If that email has an account, a reset link is on its way.'); }},'Forgot password'),msg);
+    return c;
+  }
+  c.append(h('p',{},'Signed in as ',h('strong',{},u.email)),msg);
+  if(!state.sync.enabled){
+    const ok=h('input',{type:'checkbox',id:'sync-ok'});
+    c.append(h('p',{class:'note'},'Cloud sync is off. If you turn it on, nicknames, age bands, completed activities, rules and check-ins are copied to your account so you can use another device. Journal and meeting notes never leave this device.'),
+      h('label',{class:'check',for:'sync-ok'},ok,h('span',{},'I am the parent or guardian and I consent to storing this family data in my account.')),
+      h('button',{class:'primary wide',id:'syncon',type:'button',onclick:()=>{ if(!ok.checked){ set('Please tick the consent box first.'); return; } state.sync.enabled=true; persist(); render(); syncNow(); }},'Turn on cloud sync'));
+  } else {
+    c.append(h('p',{class:'note'},'Sync is on. '+(state.sync.lastSyncAt?'Last synced '+new Date(state.sync.lastSyncAt).toLocaleString()+'.':'Not synced yet.')),
+      h('div',{class:'row'},h('button',{class:'grow',id:'syncnow',type:'button',onclick:async()=>{ set('Syncing…'); await syncNow(); render(); }},'Sync now'),
+      h('button',{class:'grow',id:'syncoff',type:'button',onclick:async()=>{ if(!await ask('Turn off sync?','Your cloud copy stays in your account until you delete it. This device keeps its own data.',{confirm:'Turn off'})) return; state.sync.enabled=false; persist(); render(); }},'Turn off sync')),
+      h('button',{class:'wide',id:'delcloud',type:'button',onclick:async()=>{ if(!await ask('Delete cloud copy?','Removes the synced family data from your account. Data on this device is kept.',{confirm:'Delete cloud copy',pin:true})) return; try{ await Cloud.deleteSnapshot(); state.sync={enabled:false,lastRemoteAt:null,lastSyncAt:null}; persist(); cmsg='Cloud copy deleted.'; }catch(e){ cmsg='Could not delete: '+e.message; } render(); }},'Delete cloud copy'));
+  }
+  // subscription
+  c.append(h('hr'),h('h3',{},'Subscription: '+subLabel()));
+  if(!Cloud.billing()) c.append(h('p',{class:'note'},'Subscriptions are not enabled in this build.'));
+  else c.append(h('p',{class:'note'},'Stripe TEST mode only. No real payments are taken; use Stripe’s test card 4242 4242 4242 4242.'),h('div',{class:'row'},
+    h('button',{class:'grow sun',id:'upgrade',type:'button',onclick:async()=>go2(Cloud.checkout)},'Upgrade (test mode)'),h('button',{class:'grow',id:'manage',type:'button',onclick:async()=>go2(Cloud.portal)},'Manage or cancel')));
+  c.append(h('hr'),h('div',{class:'row'},h('button',{class:'grow',id:'signout',type:'button',onclick:async()=>{ await Cloud.signOut(); state.sub=null; persist(); cmsg='Signed out.'; render(); }},'Sign out'),
+    h('button',{class:'grow danger',id:'delacct',type:'button',onclick:async()=>{ if(!await ask('Delete your account?','This permanently deletes your parent account, any cloud copy and your subscription record. Data on this device is kept unless you also delete it below.',{confirm:'Delete account',pin:true})) return; try{ await Cloud.deleteAccount(); state.sub=null; state.sync={enabled:false,lastRemoteAt:null,lastSyncAt:null}; persist(); cmsg='Account and cloud data deleted.'; }catch(e){ cmsg='Could not delete account: '+e.message; } render(); }},'Delete account')));
+  return c;
+}
+async function go2(fn){ try{ const r=await fn(); if(r&&/^https:\/\/(checkout|billing)\.stripe\.com\//.test(r.url)) location.href=r.url; else say('Could not open billing.'); }catch(e){ cmsg=e.message; say(e.message); const m=$('cloudmsg'); if(m) m.textContent=e.message; } }
 
 // ---------- boot ----------
 state=load();
 render();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&location.hostname!==''){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
-window.__iam={get state(){return state}};
+window.__gam={get state(){return state}};
+cloudInit();
+addEventListener('online',()=>scheduleSync());
 })();

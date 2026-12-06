@@ -1,35 +1,38 @@
-# In a Minute — progress (v0.2 private beta)
-Static, offline-capable PWA. No backend, accounts, analytics, network calls or paid services. Billing is NOT active.
+# Gimme a Minute — progress (v0.3 private beta)
+Offline-first PWA (renamed from "In a Minute"). Local-only by default; optional parent accounts + sync via Supabase and Stripe **test-mode** subscriptions are implemented but **not deployed or configured**. Live billing is blocked in code. Nothing has been purchased, deployed or merged.
 
-## Completed
-- Renamed/redesigned from "Gimme a Minute": palette #FFF5E5/#F4B84D/#E47D69/#8E9CD8/#3D7765, Fredoka + DM Sans (bundled OFL fonts, no CDN), original SVG logo/icons, reduced-motion support.
-- Rules extracted to pure functions (`src/core.js`); original 12 activity sets preserved in `src/content.js`.
-- Reset flow: parent previews/toggles options → PIN-aware approval → wheel / mystery cards / direct list → mission → reflection → repair offers → caregiver confirmation → fresh start. Override/cancel records nothing.
-- Safeguards: no random choice for ages 2–3 discipline; safety incidents never use games (adult-led list only after "everyone is safe"); hurt/safety require safety confirmation; "check for a need first" path records nothing; apologies never forced ("not ready yet" valid); custom activities screened for punitive/physical/isolating/depriving text (fails closed).
-- Calm corner: optional 1-minute timer, bubble/square breathing, 5-4-3-2-1, squeeze-and-melt, comfort corner (age-grouped), feelings check-in (feeling name only).
-- Together: household rules, daily responsibilities checklist (no points), family meeting planner (premium), per-child progress counts (no scores/leaderboards).
-- Family profiles (nickname + age band only), per-profile options/custom activities/history; onboarding (5 steps); local PIN (hashed, convenience only); export (PIN hash excluded), clear history, delete all.
-- Free vs premium boundaries (`PLAN` in content.js; local preview toggle only): free 2 profiles/3 custom activities/no meeting planner; premium 8/50/planner.
-- PWA: manifest, icons (PNG + maskable + SVG), service worker (cache name `iam-v1`; bump on release), offline verified.
-- Versioned data schema + defensive migration; storage-blocked fallback with warning.
+## Completed (v0.2 baseline, all preserved)
+Redesigned UI, wheel, age-adaptive activities, parent approval flow, safety safeguards, calm tools, family profiles, onboarding, local PIN, export/delete, free/premium limits, PWA. See git history for details.
 
-## Test results (actual, run in this container, Chromium via Playwright)
-- `node --test tests/*.test.js`: **30 pass, 0 fail** (13 unit tests of core rules, 17 browser tests).
-- Covered: all 6 ages × 11 categories have options; wheel pointer alignment for n=1..12 and every index; DOM spin lands expected segment; toddler/safety no-games; option toggles persist; override; custom screening and free limits; PIN gate (wrong/right PIN, hash not plaintext); note only saved if opted in; export/delete; calm tools; no overflow/unlabelled controls/targets <40px at 320/390/1024 widths on all tabs; reduced motion; manifest, SW and offline reload; blocked storage; no console errors.
-- Run: `npm i -D playwright` (or global), then `npm test`; serve with `npm start`.
+## Completed in v0.3
+- Renamed to **Gimme a Minute** (UI, manifest, titles, SW cache, storage key; legacy `inaminute-v1` data auto-migrates).
+- **Supabase** (REST client `src/cloud.js`, no SDK/CDN): parent email/password sign-up/in/out/reset, opt-in sync of a minimized snapshot, conflict prompt (use cloud / overwrite / pause), offline-safe debounce + resume on `online`, delete cloud copy, delete account. Schema with RLS owner-only policies in `supabase/schema.sql`.
+- **Data minimization**: sync payload excludes PIN hash, free-text notes, meeting notes, subscription cache; sync off by default behind explicit guardian consent; zero cloud requests until the parent opts in (tested).
+- **Stripe test mode** (`api/*.js`): checkout, customer portal (self-service cancel), signature-verified webhook, subscription state in Supabase; refuses non-`sk_test_` keys unless `ALLOW_LIVE_BILLING=true`; premium unlocks from active/trialing status.
+- **Account deletion** endpoint cancels Stripe (deletes customer) and deletes the auth user (cascades data).
+- **Vercel**: `vercel.json` (strict CSP, HSTS, noindex, no-store API), `.vercelignore`; no build step; env vars listed in docs/SETUP-CHECKLIST.md.
+- **Privacy**: `privacy.html` (DRAFT), in-app privacy controls, docs/PRIVACY-COMPLIANCE.md, docs/PROFESSIONAL-REVIEW.md.
+- **Accessibility** fixes found by axe-core (progress-bar role, label-in-name, contrast on amber/pine/feeling chips).
 
-## Not verified / limitations
-- Not tested on real iOS Safari or Android devices (only desktop Chromium emulation). Install prompts untested on device.
-- No automated contrast checker or screen-reader run; accessibility is checked structurally only. Manual VoiceOver/TalkBack pass needed.
-- Activity text is draft; **not reviewed by a child-development professional** (required before any commercial release). Age adaptations are templates.
-- PIN is local convenience, not authentication. Data is per-browser; clearing site data deletes it; no cross-device sync.
-- Old v0 localStorage keys (`gimme-v1-*`) are not migrated (prototype was never deployed).
+## Test results (actual, this container, Chromium via Playwright; Node 22)
+`npm test` → **50 pass, 0 fail**:
+- 14 core unit tests (rules, wheel alignment n=1..12, toddler/safety no-games, screening, limits, migration, cloud payload minimization).
+- 11 API tests with mocked fetch/Stripe (auth required, live-key guard, SITE_URL-pinned redirects, webhook signature rejection and subscription upserts, account deletion order, RLS schema assertions, no secrets in client code).
+- 18 browser regression tests (carried over from v0.2) run **under the production CSP**.
+- 9 cloud/billing browser tests against a mocked Supabase/Stripe (consent gating, minimal upload, second-device load, offline then resume, premium from subscription, Stripe-host-only redirects, delete cloud copy/account/all).
+- 2 axe-core suites (390px and 1024px; every onboarding step, reset flow stage, calm tools, together, grown-ups, dialogs, privacy page) plus account-card scan: **0 WCAG 2.x A/AA violations**.
 
-## Remaining / next
-1. Real-device testing (iOS/Android), screen-reader pass.
-2. Professional review of activity content; expand to ~20 behavior groups only with reviewed content.
-3. Owner decision: hosting target for a private beta link (static host; no deployment done), COPPA/legal review before any backend.
-4. Backend, auth, billing only after review/approval (STATUS.md milestone 5).
+## NOT verified (cannot be from this container)
+- **No real Supabase, Stripe or Vercel was contacted.** All cloud behavior is verified against mocks. First real-world run is step E of docs/SETUP-CHECKLIST.md. Supabase email-confirmation, password-reset links and real webhook delivery are unverified.
+- Real iOS/Android devices, VoiceOver/TalkBack, and Safari were not tested. Axe covers only automatable WCAG rules.
+- Supabase token is held in localStorage (standard for SPA REST usage; XSS-sensitive, mitigated by strict CSP and no third-party scripts).
+- Activity content is still unreviewed (docs/PROFESSIONAL-REVIEW.md). COPPA/GDPR determinations pending counsel (docs/PRIVACY-COMPLIANCE.md).
+- Sync is whole-snapshot last-writer-wins with a prompt; no field-level merge.
+
+## Remaining
+1. Owner completes docs/SETUP-CHECKLIST.md; run its smoke test.
+2. Professional + legal reviews; real-device and screen-reader passes.
+3. Optional: CAPTCHA at sign-up, retention auto-purge, field-level sync merge.
 
 ## Blockers
-None for the static beta. Public release and any paid service await owner approval.
+Only owner-side account configuration (secrets, Supabase project, Stripe test product/webhook, Vercel project).
