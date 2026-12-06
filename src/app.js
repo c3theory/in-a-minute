@@ -33,8 +33,8 @@ function ask(title,body,{confirm='OK',cancel='Cancel',pin=false,input=null}={}){
 async function adultOK(msg){ if(!state.settings.pinHash||unlocked) return true; return ask('Grown-up check',msg||'Enter your PIN to continue.',{pin:true,confirm:'Continue'}); }
 
 // ---------- shell ----------
-const ICON={reset:'<circle cx="12" cy="12" r="9"/><path d="M12 12V6M12 12l4 2"/>',calm:'<path d="M12 21c-5-3-8-6-8-10a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 11c0 4-3 7-8 10z"/>',together:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c.5-4 3-6 5.5-6s5 2 5.5 6M14 14.5c3-.6 6 .8 7 5"/>',grown:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
-const TABS=[['reset','Reset'],['calm','Calm'],['together','Together'],['grown','Grown-ups']];
+const ICON={reset:'<circle cx="12" cy="12" r="9"/><path d="M12 12V6M12 12l4 2"/>',calm:'<path d="M12 21c-5-3-8-6-8-10a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 11c0 4-3 7-8 10z"/>',together:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c.5-4 3-6 5.5-6s5 2 5.5 6M14 14.5c3-.6 6 .8 7 5"/>',too:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',grown:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+const TABS=[['reset','Reset'],['calm','Calm'],['together','Together'],['too','For me'],['grown','Grown-ups']];
 function shell(){
   const on=state.onboarded&&state.profiles.length; $('top').hidden=!on; $('tabs').hidden=!on;
   if(!on) return;
@@ -47,11 +47,11 @@ async function switchChild(){
   const d=$('dlg'); const list=h('div',{class:'chips'},state.profiles.map(p=>h('button',{class:'chip',type:'button','aria-pressed':p.id===state.activeId,onclick:()=>{ state.activeId=p.id; save(); flow=null; d.close(); render(); say('Now playing: '+p.name); }},p.name+' · '+BANDS[p.band])));
   d.replaceChildren(h('h2',{id:'dlgTitle'},'Who is playing?'),list,h('button',{type:'button',class:'wide',onclick:()=>d.close()},'Close')); d.showModal(); d.oncancel=null;
 }
-function go(t){ tab=t; render(); $('view').focus({preventScroll:true}); window.scrollTo(0,0); }
+function go(t){ stopBreath(); tab=t; render(); $('view').focus({preventScroll:true}); window.scrollTo(0,0); }
 function render(){
   shell(); const v=$('view'); let c;
   if(!state.onboarded||!state.profiles.length) c=viewOnboarding();
-  else c=({reset:viewReset,calm:viewCalm,together:viewTogether,grown:viewGrown})[tab]();
+  else c=({reset:viewReset,calm:viewCalm,together:viewTogether,too:viewToo,grown:viewGrown})[tab]();
   c.classList.add('view-in'); v.replaceChildren(c);
 }
 
@@ -232,12 +232,16 @@ function viewTogether(){
 }
 
 // ---------- GROWN-UPS ----------
+function unlockCard(msg){
+  const pin=h('input',{type:'password',inputmode:'numeric',id:'unlockpin','aria-label':'PIN',maxlength:8,autocomplete:'off'}), err=h('p',{class:'note',role:'alert'});
+  const tryit=async()=>{ if(await hashPin(pin.value)===state.settings.pinHash){ unlocked=true; render(); } else { err.textContent='That PIN does not match.'; pin.select(); } };
+  pin.addEventListener('keydown',e=>{ if(e.key==='Enter') tryit(); });
+  return h('div',{class:'card'},h('p',{},msg),h('label',{for:'unlockpin'},'PIN'),pin,err,h('button',{class:'primary wide',id:'unlock',type:'button',onclick:tryit},'Unlock'),h('p',{class:'note'},'Forgot it? Clearing site data in your browser resets the app, including saved progress.'));
+}
+
 function viewGrown(){
   const w=h('div',{});
-  if(state.settings.pinHash&&!unlocked){ const pin=h('input',{type:'password',inputmode:'numeric',id:'unlockpin','aria-label':'PIN',maxlength:8,autocomplete:'off'}), err=h('p',{class:'note',role:'alert'});
-    const tryit=async()=>{ if(await hashPin(pin.value)===state.settings.pinHash){ unlocked=true; render(); } else { err.textContent='That PIN does not match.'; pin.select(); } };
-    pin.addEventListener('keydown',e=>{ if(e.key==='Enter') tryit(); });
-    w.append(h('h1',{},'Grown-ups'),h('div',{class:'card'},h('p',{},'Enter your PIN to open grown-up controls.'),h('label',{for:'unlockpin'},'PIN'),pin,err,h('button',{class:'primary wide',id:'unlock',type:'button',onclick:tryit},'Unlock'),h('p',{class:'note'},'Forgot it? Clearing site data in your browser resets the app, including saved progress.'))); return w; }
+  if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Grown-ups'),unlockCard('Enter your PIN to open grown-up controls.')); return w; }
   const p=active(); w.append(h('h1',{},'Grown-ups'));
   if(state.settings.pinHash) w.append(h('button',{class:'small',type:'button',onclick:()=>{unlocked=false;render();}},'Lock now'));
   // profiles
@@ -265,12 +269,158 @@ function viewGrown(){
     h('p',{class:'note'},'The PIN is a local convenience, not real security. ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Read the privacy notice'),'.'),
     h('button',{class:'wide',id:'export',type:'button',onclick:()=>{ const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify({...state,settings:{...state.settings,pinHash:null}},null,2)],{type:'application/json'})),download:'gimme-a-minute-export.json'}); document.body.append(a); a.click(); a.remove(); say('Export downloaded.'); }},'Export my data (JSON)'),
     h('button',{class:'wide',id:'clearh',type:'button',onclick:async()=>{ if(!await ask('Clear history?','Deletes all history and check-ins for every child on this device.',{confirm:'Clear',pin:true})) return; state.history=[]; state.checkins=[]; save(); render(); }},'Clear history'),
+    h('button',{class:'wide',id:'clearparent',type:'button',onclick:async()=>{ if(!await ask('Clear parent corner data?','Deletes saved check-ins, journal entries, tasks, routines, meals, saved resources and any remembered ZIP from this device. Child profiles are not affected.',{confirm:'Clear',pin:true})) return; state.parent=Parent.emptyParent(); save(); say('Parent corner data cleared.'); }},'Clear parent corner data'),
     h('button',{class:'wide danger',id:'wipe',type:'button',onclick:async()=>{ if(!await ask('Delete everything?','Removes all profiles, history, rules and settings from this device and signs you out. Your cloud copy and account are not deleted; use Delete account for that. This cannot be undone.',{confirm:'Delete all',pin:true})) return; try{ await Cloud.signOut(); }catch(e){} try{localStorage.removeItem(KEY);}catch(e){} state=Core.emptyState(); flow=null; onb={step:0,kids:[]}; unlocked=false; tab='reset'; render(); }},'Delete all data')));
   // about
-  w.append(h('div',{class:'card pine'},h('h3',{},'About these activities'),h('p',{class:'note'},'Principles: no physical punishment, isolation, shame, deprivation of food, sleep, comfort, medical or accessibility needs, forced exercise or fear. Needs and safety come before consequences. Feelings are never punished. Apologies are never forced.'),h('p',{class:'note'},'Activity wording is a beta draft and has not yet been reviewed by a child-development professional. Not for unsupervised use. Version 0.3 beta.')));
+  w.append(h('div',{class:'card pine'},h('h3',{},'About these activities'),h('p',{class:'note'},'Principles: no physical punishment, isolation, shame, deprivation of food, sleep, comfort, medical or accessibility needs, forced exercise or fear. Needs and safety come before consequences. Feelings are never punished. Apologies are never forced.'),h('p',{class:'note'},'Activity wording is a beta draft and has not yet been reviewed by a child-development professional. Not for unsupervised use. Version 0.4 beta.')));
   return w;
 }
 
+
+// ---------- GIMME A MINUTE, TOO (parent-only support corner; data stays on this device) ----------
+let parentOk=false; const tt_={sec:'home',sub:'breathe',cat:null,zip:'',savedCat:'all',wf:'routine',rs:null,rsi:0,fb:null,needsSel:[],fchips:[],people:['Me','Partner or helper'],splitTasks:[],splitOut:null,askOut:null,msg:''};
+const PD=()=>state.parent;
+const SECS=[['reset','Parent Reset Corner','Breathe, check in, reflect, take a one-minute reset.'],['concierge','Mommy Helper Concierge','Guided help with routines, schedules, meals and sharing the load.'],['finder','Local Resource Finder','Find national and local directories by category. Enter your ZIP yourself.'],['childcare','Childcare & Mother’s Helper Finder','Established childcare directories and a safe-hiring checklist.'],['load','Lighten My Load','Today’s three, checklists and gentle daily routines.'],['saved','Saved Resources','Your own support directory.']];
+const pgo=(sec,extra)=>{ stopBreath(); Object.assign(tt_,{sec,msg:''},extra||{}); render(); window.scrollTo(0,0); };
+const ext=(r,label)=>h('a',{class:'btn small',href:r.url,target:'_blank',rel:'noopener noreferrer','aria-label':'Open '+(r.name||r.title)+' (external site, opens in a new tab)'},label||'Open site ↗');
+const extBadge=()=>h('span',{class:'badge ext'},Parent.EXTERNAL_LABEL);
+function saveResource(r){ const d=PD(); if(d.saved.some(x=>x.url===r.url)){ tt_.msg='Already in your saved resources.'; return; } if(d.saved.length>=100){ tt_.msg='You can save up to 100 resources.'; return; } d.saved.unshift({id:uid(),title:r.name||r.title,url:r.url,cat:r.cat||(tt_.cat&&r.cats&&r.cats.includes(tt_.cat)?tt_.cat:(r.cats?r.cats[0]:'family')),note:'',source:r.source||'directory',savedAt:new Date().toISOString()}); save(); tt_.msg='Saved to your resources.'; say('Saved.'); }
+function viewToo(){
+  const w=h('div',{});
+  if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Gimme a Minute, Too'),h('p',{class:'note'},'This corner is for parents and caregivers.'),unlockCard('Enter your PIN to open the parent corner.')); return w; }
+  if(!state.settings.pinHash&&!parentOk){ w.append(h('h1',{},'Gimme a Minute, Too'),h('div',{class:'card sun'},h('h3',{},'Just for grown-ups'),h('p',{},'This corner is a support space for parents and caregivers. Please hand the device back to an adult.'),h('button',{class:'primary wide',id:'parentok',type:'button',onclick:()=>{ parentOk=true; render(); }},'I’m a parent or caregiver'),h('p',{class:'note'},'Tip: set a PIN in Grown-ups to keep this corner adult-only on a shared device. The PIN is a local convenience, not real security.'))); return w; }
+  const back=()=>h('button',{class:'small ghost',type:'button',id:'toohome',onclick:()=>pgo('home')},'← Gimme a Minute, Too');
+  const c=({home:tooHome,reset:tooReset,concierge:tooConcierge,finder:tooFinder,childcare:tooChildcare,load:tooLoad,saved:tooSaved})[tt_.sec]();
+  if(tt_.sec!=='home') w.append(back());
+  w.append(c); return w;
+}
+function tooHome(){
+  const w=h('div',{});
+  w.append(h('h1',{},'Gimme a Minute, Too'),h('p',{},'A little support for the grown-ups. Parent-only, private, and on this device.'),
+    h('div',{class:'secgrid'},SECS.map(([id,t,d])=>h('button',{class:'seccard',type:'button',id:'sec-'+id,onclick:()=>pgo(id)},h('strong',{},t),h('span',{},d)))),
+    h('div',{class:'card coral'},h('h3',{},'If things feel too big'),h('p',{},Parent.SAFETY_NOTE)),
+    h('div',{class:'card'},h('h3',{},'Privacy in this corner'),h('ul',{},h('li',{},'Saved on this device only. Never uploaded by cloud sync.'),h('li',{},'No location access. ZIP codes are typed by you and never leave the device.'),h('li',{},'No AI, ads, tracking or accounts needed.'),h('li',{},'Links open external websites we do not run or verify.'))));
+  return w;
+}
+// ----- Parent Reset Corner -----
+function tooReset(){
+  const d=PD(), w=h('div',{}); const subs=[['breathe','Breathe'],['checkin','Check in'],['reflect','Reflect'],['quick','1-minute resets']];
+  w.append(h('h1',{},'Parent Reset Corner'),h('p',{class:'note'},'Optional. A few minutes for you. This is general wellbeing support, not therapy.'),h('div',{class:'chips',role:'group','aria-label':'Reset tools'},subs.map(([k,l])=>h('button',{class:'chip',type:'button','aria-pressed':tt_.sub===k,onclick:()=>{ stopBreath(); tt_.sub=k; tt_.rs=null; render(); }},l))));
+  if(tt_.sub==='breathe'){
+    const sel=Parent.BREATHS.find(b=>b.id===tt_.bid)||Parent.BREATHS[0], cyc=sel.inhale+sel.exhale+(sel.hold||0)*2;
+    const lab=h('span',{id:'blabel'},'Ready'); const b=h('div',{class:'breath'+(calm.breathing?' run':''),id:'breath',style:'--cycle:'+cyc+'s;--peak:'+Math.round(sel.inhale/cyc*100)+'%'},lab);
+    w.append(h('div',{class:'card sky'},h('div',{class:'chips'},Parent.BREATHS.map(x=>h('button',{class:'chip',type:'button','aria-pressed':sel.id===x.id,onclick:()=>{ stopBreath(); tt_.bid=x.id; render(); }},x.title))),h('p',{},sel.text),b,
+      h('button',{class:'primary wide',id:'pbreathGo',type:'button',onclick:()=>{ if(calm.breathing){ stopBreath(); render(); return; } calm.breathing=true; render(); startBreathLabels(sel); }},calm.breathing?'Stop':'Start breathing')));
+    if(calm.breathing) setTimeout(()=>startBreathLabels(sel),0);
+  }
+  if(tt_.sub==='checkin'){
+    const fl=h('div',{class:'chips',role:'group','aria-label':'How am I feeling?'},Parent.ADULT_FEELINGS.map(f=>h('button',{class:'chip f',type:'button','aria-pressed':tt_.fb===f,onclick:()=>{ tt_.fb=f; render(); }},f)));
+    const nd=h('div',{class:'chips',role:'group','aria-label':'What do I need?'},Parent.NEEDS_CHIPS.map(f=>h('button',{class:'chip',type:'button','aria-pressed':tt_.fchips.includes(f),onclick:()=>{ tt_.fchips=tt_.fchips.includes(f)?tt_.fchips.filter(z=>z!==f):[...tt_.fchips,f]; render(); }},f)));
+    w.append(h('div',{class:'card'},h('h3',{},'How am I feeling?'),fl,h('h3',{style:'margin-top:12px'},'What do I need?'),nd,
+      h('button',{class:'primary wide',id:'savecheckin',type:'button',disabled:!tt_.fb,onclick:()=>{ d.checkins.unshift({at:new Date().toISOString(),feeling:tt_.fb,needs:tt_.fchips}); d.checkins=d.checkins.slice(0,200); save(); tt_.msg='Noted. Whatever you feel is allowed. Pick one need above and take one small step toward it.'; tt_.fb=null; tt_.fchips=[]; render(); say('Check-in saved.'); }},'Save check-in'),h('p',{class:'note',id:'checkinmsg',role:'status'},tt_.msg)),
+      d.checkins.length?h('div',{class:'card'},h('h3',{},'Recent check-ins'),d.checkins.slice(0,5).map(x=>h('div',{class:'entry'},h('strong',{},x.feeling),' · '+new Date(x.at).toLocaleDateString()+(x.needs.length?' · needs: '+x.needs.join(', '):''))),h('button',{class:'wide small',id:'clearcheckins',type:'button',onclick:async()=>{ if(!await ask('Clear check-ins?','Deletes your saved check-ins from this device.',{confirm:'Clear'})) return; d.checkins=[]; save(); render(); }},'Clear check-ins')):null);
+  }
+  if(tt_.sub==='reflect'){
+    const q=Parent.REFLECT_PROMPTS[(tt_.qi??new Date().getDate())%Parent.REFLECT_PROMPTS.length]; const ta=h('textarea',{id:'reflection',rows:4,maxlength:600,'aria-label':'Reflection (not saved unless you choose)'}); const sv=h('input',{type:'checkbox',id:'savereflect'});
+    w.append(h('div',{class:'card'},h('h3',{id:'rq'},q),ta,h('label',{class:'check',for:'savereflect'},sv,h('span',{},'Save this to my private journal on this device. Off by default.')),h('div',{class:'row'},h('button',{class:'grow',type:'button',onclick:()=>{ tt_.qi=((tt_.qi??new Date().getDate())+1); render(); }},'Another question'),
+      h('button',{class:'primary grow',id:'donereflect',type:'button',onclick:()=>{ if(sv.checked&&ta.value.trim()){ d.reflections.unshift({at:new Date().toISOString(),q,text:ta.value.trim()}); d.reflections=d.reflections.slice(0,100); save(); tt_.msg='Saved privately on this device.'; } else tt_.msg='Thank you for taking the time. Nothing was saved.'; render(); }},'Done')),h('p',{class:'note',role:'status',id:'reflectmsg'},tt_.msg)),
+      d.reflections.length?h('div',{class:'card'},h('h3',{},'My private journal'),d.reflections.slice(0,10).map((x,i)=>h('div',{class:'entry'},h('strong',{},x.q),h('p',{},x.text),h('button',{class:'small',type:'button','aria-label':'Delete entry from '+new Date(x.at).toLocaleDateString(),onclick:()=>{ d.reflections.splice(i,1); save(); render(); }},'Delete')))):null);
+  }
+  if(tt_.sub==='quick'){
+    const act=Parent.RESET_ACTIVITIES.find(a=>a.id===tt_.rs);
+    w.append(h('div',{class:'card'},h('div',{class:'chips'},Parent.RESET_ACTIVITIES.map(a=>h('button',{class:'chip',type:'button','aria-pressed':tt_.rs===a.id,onclick:()=>{ tt_.rs=a.id; tt_.rsi=0; render(); }},a.title)))));
+    if(act){ const i=tt_.rsi; w.append(h('div',{class:'card'},h('h3',{},act.title),h('p',{class:'note'},'Step '+(i+1)+' of '+act.steps.length),h('div',{class:'mission pop',id:'rstep'},act.steps[i]),h('div',{class:'row'},h('button',{class:'grow',type:'button',disabled:i===0,onclick:()=>{ tt_.rsi--; render(); }},'Back'),h('button',{class:'primary grow',type:'button',disabled:i===act.steps.length-1,onclick:()=>{ tt_.rsi++; render(); }},'Next')))); }
+  }
+  w.append(h('div',{class:'card coral'},h('p',{class:'note'},Parent.SAFETY_NOTE)));
+  return w;
+}
+// ----- Mommy Helper Concierge (guided workflows; no AI, no network) -----
+function tooConcierge(){
+  const d=PD(), w=h('div',{}); const wfs=[['routine','Routine builder'],['schedule','Week schedule'],['meals','Meal planner'],['split','Share the load'],['ask','Ask for help']];
+  w.append(h('h1',{},'Mommy Helper Concierge'),h('p',{},'For moms, dads, grandparents and every caregiver.'),
+    h('p',{class:'note'},'Guided tools you fill in step by step. Nothing is sent anywhere. An optional AI assistant may be added later; it is not available now and would be off by default.'),
+    h('div',{class:'chips',role:'group','aria-label':'Workflows'},wfs.map(([k,l])=>h('button',{class:'chip',type:'button','aria-pressed':tt_.wf===k,onclick:()=>{ tt_.wf=k; tt_.msg=''; render(); }},l))));
+  if(tt_.wf==='routine'){
+    const sel=h('select',{id:'rtpl','aria-label':'Routine template'},Object.entries(Parent.ROUTINE_TEMPLATES).map(([k,v])=>h('option',{value:k},v.name)));
+    w.append(h('div',{class:'card'},h('h3',{},'Start from a template'),sel,h('button',{class:'primary wide',id:'addroutine',type:'button',onclick:()=>{ const t=Parent.ROUTINE_TEMPLATES[sel.value]; d.routines.push({id:uid(),name:t.name,items:t.items.map(x=>({t:x,done:false}))}); save(); tt_.msg='Added “'+t.name+'”. Edit it in Lighten My Load.'; render(); }},'Add this routine'),h('p',{class:'note',role:'status',id:'conmsg'},tt_.msg),h('button',{class:'wide',type:'button',onclick:()=>pgo('load')},'Open my routines')));
+  }
+  if(tt_.wf==='schedule'){
+    const t=h('input',{type:'text',id:'evtitle',maxlength:60,'aria-label':'Event'}), dy=h('select',{id:'evday','aria-label':'Day'},Parent.DAYS.map((x,i)=>h('option',{value:i},x))), tm=h('input',{type:'time',id:'evtime','aria-label':'Time'});
+    const evs=d.events.slice().sort((a,b)=>a.day-b.day||(a.time||'').localeCompare(b.time||''));
+    w.append(h('div',{class:'card'},h('h3',{},'This week'),Parent.DAYS.map((nm,i)=>{ const e=evs.filter(x=>x.day===i); return e.length?h('div',{class:'entry'},h('strong',{},nm),e.map(x=>h('div',{class:'row'},h('span',{class:'grow'},(x.time?x.time+' · ':'')+x.title),h('button',{class:'small',type:'button','aria-label':'Remove '+x.title,onclick:()=>{ d.events=d.events.filter(z=>z!==x); save(); render(); }},'×')))):null; }),d.events.length?null:h('p',{class:'note'},'Nothing scheduled yet.'),
+      h('label',{for:'evtitle'},'Add something'),t,h('div',{class:'row'},h('div',{class:'grow'},dy),h('div',{class:'grow'},tm)),h('button',{class:'primary wide',id:'addevent',type:'button',onclick:()=>{ const v=t.value.trim(); if(!v) return; d.events.push({id:uid(),title:v,day:+dy.value,time:tm.value||''}); save(); render(); }},'Add to schedule')));
+  }
+  if(tt_.wf==='meals'){
+    const dl=h('datalist',{id:'ideas'},Parent.MEAL_IDEAS.map(x=>h('option',{value:x}))); const si=h('input',{type:'text',id:'shopitem',maxlength:50,'aria-label':'Shopping list item'});
+    w.append(h('div',{class:'card'},h('h3',{},'Dinner plan'),h('p',{class:'note'},'Type your own or pick a simple idea. No nutrition claims; adjust for your family’s needs and allergies.'),dl,Parent.DAYS.map((nm,i)=>h('div',{},h('label',{for:'meal'+i},nm),h('input',{type:'text',id:'meal'+i,list:'ideas',maxlength:60,value:d.meals[nm]||'',onchange:e=>{ d.meals[nm]=e.target.value.trim(); save(); }})))),
+      h('div',{class:'card'},h('h3',{},'Shopping list'),d.shopping.map((x,i)=>h('label',{class:'check'},h('input',{type:'checkbox',checked:x.done,onchange:e=>{ x.done=e.target.checked; save(); }}),h('span',{},x.t,' ',h('button',{class:'small ghost',type:'button','aria-label':'Remove '+x.t,onclick:e=>{ e.preventDefault(); d.shopping.splice(i,1); save(); render(); }},'×')))),
+        h('div',{class:'row'},h('div',{class:'grow'},si),h('button',{type:'button',id:'addshop',onclick:()=>{ const v=si.value.trim(); if(!v) return; d.shopping.push({t:v,done:false}); save(); render(); }},'Add')),d.shopping.some(x=>x.done)?h('button',{class:'wide small',type:'button',onclick:()=>{ d.shopping=d.shopping.filter(x=>!x.done); save(); render(); }},'Clear checked items'):null));
+  }
+  if(tt_.wf==='split'){
+    const pn=h('input',{type:'text',id:'person',maxlength:25,'aria-label':'Add a person'}), tt=h('input',{type:'text',id:'sptitle',maxlength:40,'aria-label':'Task'}), ef=h('select',{id:'speffort','aria-label':'Effort'},[['1','Quick'],['2','Medium'],['3','Big']].map(([v,l])=>h('option',{value:v},l)));
+    w.append(h('div',{class:'card'},h('h3',{},'1. Who is sharing?'),h('div',{class:'chips'},tt_.people.map((x,i)=>h('span',{class:'chip',style:'display:inline-flex;gap:6px;align-items:center;border:2.5px solid var(--ink)'},x,tt_.people.length>1?h('button',{class:'small ghost',style:'min-height:28px;padding:0 6px',type:'button','aria-label':'Remove '+x,onclick:()=>{ tt_.people.splice(i,1); tt_.splitOut=null; render(); }},'×'):null))),h('div',{class:'row'},h('div',{class:'grow'},pn),h('button',{type:'button',id:'addperson',onclick:()=>{ const v=pn.value.trim(); if(v&&!tt_.people.includes(v)&&tt_.people.length<8){ tt_.people.push(v); tt_.splitOut=null; render(); } }},'Add'))),
+      h('div',{class:'card'},h('h3',{},'2. What needs doing?'),tt_.splitTasks.map((x,i)=>h('div',{class:'row entry'},h('span',{class:'grow'},x.title+' · '+['','quick','medium','big'][x.effort]),h('button',{class:'small',type:'button','aria-label':'Remove '+x.title,onclick:()=>{ tt_.splitTasks.splice(i,1); tt_.splitOut=null; render(); }},'×'))),h('div',{class:'row'},h('div',{class:'grow'},tt),ef,h('button',{type:'button',id:'addsp',onclick:()=>{ const v=tt.value.trim(); if(v&&tt_.splitTasks.length<30){ tt_.splitTasks.push({title:v,effort:+ef.value}); tt_.splitOut=null; render(); } }},'Add'))),
+      h('div',{class:'card'},h('h3',{},'3. A fair starting point'),h('button',{class:'primary wide',id:'dosplit',type:'button',disabled:!tt_.splitTasks.length,onclick:()=>{ tt_.splitOut=Parent.runConcierge('split',{tasks:tt_.splitTasks,people:tt_.people}); render(); }},'Suggest a split'),
+        tt_.splitOut?h('div',{id:'splitout'},Object.entries(tt_.splitOut).map(([p,ts])=>h('div',{class:'entry'},h('strong',{},p),ts.length?h('ul',{},ts.map(x=>h('li',{},x))):h('p',{class:'note'},'Nothing assigned.'))),h('p',{class:'note'},'Balanced by effort. Adjust to fit your family; it is a suggestion, not a rule.'),h('button',{class:'wide',id:'splitsave',type:'button',onclick:()=>{ Object.entries(tt_.splitOut).forEach(([p,ts])=>ts.forEach(x=>d.tasks.push({id:uid(),title:x,when:'week',effort:1,done:false,owner:p}))); save(); tt_.msg='Added to Lighten My Load.'; tt_.splitOut=null; tt_.splitTasks=[]; render(); }},'Save as tasks')):null,h('p',{class:'note',role:'status'},tt_.msg)));
+  }
+  if(tt_.wf==='ask'){
+    const ids=Object.keys(Parent.NEEDS);
+    const out=tt_.askOut;
+    w.append(h('div',{class:'card'},h('h3',{},'What would help most right now?'),h('p',{class:'note'},'Pick up to three. Asking for help is a skill, not a failure.'),ids.map(i=>h('label',{class:'check'},h('input',{type:'checkbox',checked:tt_.needsSel.includes(i),onchange:e=>{ tt_.needsSel=e.target.checked?[...tt_.needsSel,i].slice(0,3):tt_.needsSel.filter(z=>z!==i); tt_.askOut=null; render(); }}),h('span',{},Parent.NEEDS[i].label))),
+      h('button',{class:'primary wide',id:'doask',type:'button',disabled:!tt_.needsSel.length,onclick:()=>{ tt_.askOut=Parent.runConcierge('ask',{needs:tt_.needsSel}); render(); }},'Make my ask list')));
+    if(out) w.append(h('div',{class:'card sky',id:'askout'},out.map(x=>h('div',{class:'entry'},h('strong',{},x.label),h('p',{},'“'+x.message+'”'),h('div',{class:'row'},h('button',{class:'small',type:'button',onclick:async()=>{ try{ await navigator.clipboard.writeText(x.message); say('Copied.'); }catch(e){ say('Copy not available. Select the text instead.'); } }},'Copy message'),x.cat?h('button',{class:'small',type:'button',onclick:()=>pgo('finder',{cat:x.cat})},'Find resources'):null)))));
+  }
+  return w;
+}
+// ----- Local Resource Finder -----
+function tooFinder(){
+  const d=PD(), w=h('div',{}); const zip=tt_.zip||d.zip; const zi=h('input',{type:'text',id:'zip',inputmode:'numeric',autocomplete:'off',maxlength:5,pattern:'[0-9]{5}',value:zip||''}), rm=h('input',{type:'checkbox',id:'rememberzip',checked:d.rememberZip}), zmsg=h('p',{class:'note',id:'zipmsg',role:'status'},tt_.msg);
+  w.append(h('h1',{},'Local Resource Finder'),h('p',{class:'note'},'We do not look up your location and do not list local providers. This page points to national and official directories where you can search near you.'),
+    h('div',{class:'card'},h('label',{for:'zip'},'Your ZIP code (optional, US, typed by you)'),zi,h('label',{class:'check',for:'rememberzip'},rm,h('span',{},'Remember my ZIP on this device. Off by default.')),
+      h('div',{class:'row'},h('button',{class:'primary grow',id:'setzip',type:'button',onclick:()=>{ if(zi.value.trim()&&!Parent.validZip(zi.value)){ tt_.msg='Enter a 5-digit US ZIP code.'; render(); return; } tt_.zip=zi.value.trim(); d.rememberZip=rm.checked; d.zip=rm.checked?tt_.zip:''; save(); tt_.msg=tt_.zip?'ZIP set for this visit. It is never sent anywhere; you will type it on the directory’s own site.':'ZIP cleared.'; render(); }},'Use this ZIP'),h('button',{class:'grow',id:'clearzip',type:'button',onclick:()=>{ tt_.zip=''; d.zip=''; d.rememberZip=false; save(); tt_.msg='ZIP cleared.'; render(); }},'Clear')),zmsg));
+  w.append(h('div',{class:'card'},h('h3',{},'What are you looking for?'),h('div',{class:'chips',role:'group','aria-label':'Categories'},Parent.CATS.map(c=>h('button',{class:'chip',type:'button','aria-pressed':tt_.cat===c.id,onclick:()=>{ tt_.cat=c.id; tt_.msg=''; render(); }},c.label)))));
+  if(tt_.cat){ const list=Parent.forCategory(tt_.cat); w.append(h('h2',{id:'results'},Parent.CATS.find(c=>c.id===tt_.cat).label+' directories'),extBadge(),
+    list.map(r=>h('div',{class:'card ext-card'},h('h3',{},r.name),extBadge(),h('p',{},r.desc),h('p',{class:'note'},r.how+(tt_.zip?' Your ZIP: '+tt_.zip+'.':'')),h('div',{class:'row'},ext(r),h('button',{class:'small',type:'button','aria-label':'Save '+r.name,onclick:()=>{ saveResource({...r,cat:tt_.cat}); render(); }},'Save')))),h('p',{class:'note',role:'status'},tt_.msg),
+    h('button',{class:'wide',type:'button',onclick:()=>pgo('saved',{adding:true})},'Add a local resource I found myself')); }
+  return w;
+}
+// ----- Childcare & Mother's Helper Finder -----
+function tooChildcare(){
+  const d=PD(), w=h('div',{});
+  w.append(h('h1',{},'Childcare & Mother’s Helper Finder'),h('div',{class:'card coral',id:'ccnotice'},h('h3',{},'Please read'),h('p',{},'Gimme a Minute does not operate a childcare marketplace. We do not list, recommend or vouch for individual caregivers, we do not run or verify background checks or credentials, and we do not arrange or take bookings. The sites below are independent third parties.')),
+    h('h2',{},'Directories and platforms'),Parent.CHILDCARE_PROVIDERS.map(r=>h('div',{class:'card ext-card'},h('h3',{},r.name),extBadge(),h('p',{},r.desc),h('p',{class:'note'},r.how),h('div',{class:'row'},ext(r),h('button',{class:'small',type:'button','aria-label':'Save '+r.name,onclick:()=>{ saveResource({...r,cat:'childcare'}); render(); }},'Save')))),
+    h('p',{class:'note',role:'status'},tt_.msg),
+    h('div',{class:'card sun'},h('h3',{},'What is a mother’s helper?'),h('p',{},'Usually a younger helper who plays with children or lends a hand while a parent or adult stays at home. It is not a substitute for a qualified sitter. Match tasks to the helper’s age and experience, and stay nearby.')),
+    h('div',{class:'card'},h('h3',{},'Before you hire anyone'),Parent.HIRING_CHECKLIST.map((t,i)=>h('label',{class:'check'},h('input',{type:'checkbox',checked:!!d.hire[i],onchange:e=>{ d.hire[i]=e.target.checked; save(); }}),h('span',{},t)))),
+    h('div',{class:'card locked'},h('span',{class:'badge'},'Not available'),h('h3',{style:'margin-top:8px'},'Independent caregiver marketplace'),h('p',{class:'note'},'Not built. If it ever exists it will require identity verification, authorized screening, safeguarding, insurance and legal review first. No caregiver listings exist in this app.')));
+  return w;
+}
+// ----- Lighten My Load -----
+function tooLoad(){
+  const d=PD(), w=h('div',{}); const WH=[['today','Today'],['week','This week'],['later','Someday']];
+  const tt=h('input',{type:'text',id:'taskt',maxlength:60,'aria-label':'New task'}), wh=h('select',{id:'taskw','aria-label':'When'},WH.map(([v,l])=>h('option',{value:v},l)));
+  const today3=d.tasks.filter(t=>t.when==='today'&&!t.done).length;
+  w.append(h('h1',{},'Lighten My Load'),h('p',{class:'note'},'Small, doable steps. Three things for today is plenty.'),
+    h('div',{class:'card'},h('div',{class:'row'},h('div',{class:'grow'},tt),wh,h('button',{class:'primary',id:'addtask',type:'button',onclick:()=>{ const v=tt.value.trim(); if(!v||d.tasks.length>=200) return; d.tasks.push({id:uid(),title:v,when:wh.value,effort:1,done:false,owner:''}); save(); render(); }},'Add')),
+      today3>3?h('p',{class:'note',role:'status',id:'overload'},'That is '+today3+' for today. Could one or two move to this week?'):null));
+  WH.forEach(([k,l])=>{ const ts=d.tasks.filter(t=>t.when===k); w.append(h('div',{class:'card',id:'tasks-'+k},h('h3',{},l+' ('+ts.filter(t=>!t.done).length+' left)'),ts.length?ts.map(t=>h('div',{class:'entry'},h('label',{class:'check',style:'margin:0'},h('input',{type:'checkbox',checked:t.done,onchange:e=>{ t.done=e.target.checked; save(); render(); }}),h('span',{style:t.done?'text-decoration:line-through':''},t.title+(t.owner?' · '+t.owner:''))),h('div',{class:'row'},h('select',{'aria-label':'Move '+t.title,onchange:e=>{ t.when=e.target.value; save(); render(); }},WH.map(([v,lab])=>h('option',{value:v,selected:v===t.when},lab))),h('button',{class:'small',type:'button','aria-label':'Delete '+t.title,onclick:()=>{ d.tasks=d.tasks.filter(z=>z!==t); save(); render(); }},'Delete')))):h('p',{class:'note'},'Nothing here.'))); });
+  if(d.tasks.some(t=>t.done)) w.append(h('button',{class:'wide',id:'cleardone',type:'button',onclick:()=>{ d.tasks=d.tasks.filter(t=>!t.done); save(); render(); }},'Clear completed'));
+  const sel=h('select',{id:'ltpl','aria-label':'Add a checklist'},Object.entries(Parent.ROUTINE_TEMPLATES).map(([k,v])=>h('option',{value:k},v.name)));
+  w.append(h('h2',{style:'margin-top:20px'},'Daily routines & checklists'),d.routines.map((r,ri)=>h('div',{class:'card sky'},h('h3',{},r.name),r.items.map(x=>h('label',{class:'check'},h('input',{type:'checkbox',checked:x.done,onchange:e=>{ x.done=e.target.checked; save(); }}),h('span',{},x.t))),h('div',{class:'row'},h('button',{class:'small',type:'button',onclick:()=>{ r.items.forEach(x=>x.done=false); save(); render(); }},'Uncheck all'),h('button',{class:'small',type:'button','aria-label':'Delete routine '+r.name,onclick:()=>{ d.routines.splice(ri,1); save(); render(); }},'Delete')))),
+    d.routines.length?null:h('p',{class:'note'},'No routines yet.'),h('div',{class:'card'},h('label',{for:'ltpl'},'Add a checklist'),sel,h('button',{class:'wide',id:'addchecklist',type:'button',onclick:()=>{ const t=Parent.ROUTINE_TEMPLATES[sel.value]; d.routines.push({id:uid(),name:t.name,items:t.items.map(x=>({t:x,done:false}))}); save(); render(); }},'Add checklist')));
+  return w;
+}
+// ----- Saved Resources -----
+function tooSaved(){
+  const d=PD(), w=h('div',{}); const cats=[['all','All'],...Parent.CATS.map(c=>[c.id,c.label])]; const list=d.saved.filter(r=>tt_.savedCat==='all'||r.cat===tt_.savedCat);
+  const nm=h('input',{type:'text',id:'rtitle',maxlength:80,'aria-label':'Resource name'}), ur=h('input',{type:'text',id:'rurl',inputmode:'url',placeholder:'https://',autocomplete:'off','aria-label':'Web address'}), ct=h('select',{id:'rcat','aria-label':'Category'},Parent.CATS.map(c=>h('option',{value:c.id},c.label))), nt=h('textarea',{id:'rnote',rows:2,maxlength:300,'aria-label':'Note (optional)'}), em=h('p',{class:'note',id:'rmsg',role:'alert'});
+  w.append(h('h1',{},'Saved Resources'),h('p',{class:'note'},'Your own support directory. Stored on this device only. '+d.saved.length+' of 100.'),h('div',{class:'chips',role:'group','aria-label':'Filter'},cats.map(([k,l])=>h('button',{class:'chip',type:'button','aria-pressed':tt_.savedCat===k,onclick:()=>{ tt_.savedCat=k; render(); }},l))));
+  if(!list.length) w.append(h('div',{class:'card'},h('p',{id:'savedempty'},'Nothing saved yet. Save directories from the finders, or add your own below.')));
+  list.forEach(r=>{ const ta=h('textarea',{rows:2,maxlength:300,'aria-label':'Note for '+r.title},r.note||''); w.append(h('div',{class:'card ext-card'},h('h3',{},r.title),r.source==='custom'?h('span',{class:'badge'},'Added by you · not verified'):extBadge(),h('p',{class:'note'},Parent.host(r.url)+' · '+(Parent.CATS.find(c=>c.id===r.cat)||{}).label),ta,h('div',{class:'row'},ext(r),h('button',{class:'small',type:'button',onclick:()=>{ r.note=ta.value.trim(); save(); say('Note saved.'); }},'Save note'),h('button',{class:'small danger',type:'button','aria-label':'Remove '+r.title,onclick:()=>{ d.saved=d.saved.filter(z=>z!==r); save(); render(); }},'Remove')))); });
+  w.append(h('div',{class:'card'},h('h3',{},'Add your own'),h('p',{class:'note'},'For a local place or website you found or already trust. We do not check it.'),h('label',{for:'rtitle'},'Name'),nm,h('label',{for:'rurl'},'Web address (https)'),ur,h('label',{for:'rcat'},'Category'),ct,h('label',{for:'rnote'},'Note (optional)'),nt,
+    h('button',{class:'primary wide',id:'addresource',type:'button',onclick:()=>{ const v=Parent.validateSaved({title:nm.value,url:ur.value,cat:ct.value,note:nt.value}); if(!v.ok){ em.textContent=v.error; return; } if(d.saved.length>=100){ em.textContent='You can save up to 100 resources.'; return; } d.saved.unshift({id:uid(),title:nm.value.trim(),url:v.url,cat:ct.value,note:nt.value.trim(),source:'custom',savedAt:new Date().toISOString()}); save(); tt_.savedCat='all'; render(); say('Resource added.'); }},'Add resource'),em));
+  return w;
+}
 
 // ---------- cloud (optional; parent accounts only) ----------
 let cloudOn=false, syncTimer=null, cmsg='', cbusy=false;

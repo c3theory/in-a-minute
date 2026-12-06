@@ -1,6 +1,7 @@
 // Pure, testable rules for Gimme a Minute. No DOM access.
 (function(root){
 const C = (typeof module!=='undefined') ? require('./content.js') : root;
+const PA = (typeof module!=='undefined') ? require('./parent.js') : root.Parent;
 const SCHEMA_VERSION = 1;
 const ageGroup = b => +b<=4 ? 'young' : +b<=12 ? 'mid' : 'teen';
 // Games (wheel / mystery cards) are never used for toddlers' discipline or safety incidents.
@@ -52,7 +53,7 @@ function can(state, feature){ return C.PLAN[isPremium(state)?'premium':'free'][f
 function customCount(state){ return state.profiles.reduce((n,p)=>n+Object.values(p.custom||{}).reduce((a,b)=>a+b.length,0),0); }
 function canAddProfile(state){ return state.profiles.length < can(state,'profiles'); }
 function canAddCustom(state){ return customCount(state) < can(state,'customActivities'); }
-function emptyState(){ return {v:SCHEMA_VERSION,onboarded:false,profiles:[],activeId:null,history:[],checkins:[],rules:C.DEFAULT_RULES.slice(),responsibilities:[],meetings:[],settings:{tier:'free',pinHash:null,reducedSound:false},sub:null,sync:{enabled:false,lastRemoteAt:null,lastSyncAt:null},updatedAt:0}; }
+function emptyState(){ return {v:SCHEMA_VERSION,onboarded:false,profiles:[],activeId:null,history:[],checkins:[],rules:C.DEFAULT_RULES.slice(),responsibilities:[],meetings:[],settings:{tier:'free',pinHash:null,reducedSound:false},parent:PA.emptyParent(),sub:null,sync:{enabled:false,lastRemoteAt:null,lastSyncAt:null},updatedAt:0}; }
 // Versioned migration; unknown newer versions fail closed (reset-proof: kept untouched by caller).
 function migrate(d){
   if(!d||typeof d!=='object') return emptyState();
@@ -61,6 +62,7 @@ function migrate(d){
   ['profiles','history','checkins','rules','responsibilities','meetings'].forEach(k=>{ if(!Array.isArray(out[k])) out[k]=e[k]; });
   out.profiles=out.profiles.filter(p=>p&&p.id&&C.BANDS[p.band]).map(p=>Object.assign({disabled:{},custom:{}},p));
   if(!out.profiles.find(p=>p.id===out.activeId)) out.activeId=out.profiles[0]?out.profiles[0].id:null;
+  out.parent=PA.migrateParent(d.parent);
   out.sync=Object.assign(emptyState().sync,(d.sync&&typeof d.sync==='object')?d.sync:{});
   out.v=SCHEMA_VERSION; return out;
 }
@@ -70,8 +72,8 @@ function progress(state, profileId, now){
     thisWeek:h.filter(x=>+new Date(x.at)>=week).length,checkins:state.checkins.filter(x=>x.pid===profileId).length};
 }
 // Data that may leave the device: no PIN hash, no subscription cache, no free-text notes, no sync metadata.
-function cloudPayload(state){ const o=JSON.parse(JSON.stringify(state)); delete o.sub; delete o.sync; delete o.settings.pinHash; o.history.forEach(x=>{ x.note=''; }); o.meetings.forEach(x=>{ x.notes=''; }); return o; }
-function mergeCloud(local, cloud){ const m=migrate(cloud); m.settings.pinHash=local.settings.pinHash; m.settings.tier=local.settings.tier; m.sub=local.sub; m.sync=local.sync; return m; }
+function cloudPayload(state){ const o=JSON.parse(JSON.stringify(state)); delete o.sub; delete o.sync; delete o.parent; /* parent-support data never leaves the device */ delete o.settings.pinHash; o.history.forEach(x=>{ x.note=''; }); o.meetings.forEach(x=>{ x.notes=''; }); return o; }
+function mergeCloud(local, cloud){ const m=migrate(cloud); m.settings.pinHash=local.settings.pinHash; m.settings.tier=local.settings.tier; m.sub=local.sub; m.sync=local.sync; m.parent=local.parent; return m; }
 const api={isPremium,cloudPayload,mergeCloud,SCHEMA_VERSION,ageGroup,gamesAllowed,needsSafetyConfirm,baseOptions,allOptions,eligibleOptions,instructionFor,pickIndex,spinTotal,segmentAtPointer,validateCustom,can,customCount,canAddProfile,canAddCustom,emptyState,migrate,progress};
 if(typeof module!=='undefined') module.exports=api; else root.Core=api;
 })(typeof window!=='undefined'?window:globalThis);

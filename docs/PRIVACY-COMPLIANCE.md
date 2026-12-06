@@ -27,3 +27,12 @@
 - Server-side rate limiting beyond Supabase/Vercel defaults; CAPTCHA on sign-up (Supabase supports Turnstile/hCaptcha).
 - Retention auto-purge, admin audit tooling and a data-subject request process.
 - Formal accessibility audit (WCAG 2.2 AA) with assistive technology.
+
+## Parent-support corner ("Gimme a Minute, Too")
+- Adult-only by design (adult gate; PIN-protected when a PIN is set). On a shared device without a PIN this is a speed bump, not a lock.
+- Data: parent check-ins (feeling labels), optional journal entries, tasks, routines, schedule, meals, saved resource links and optional remembered ZIP. All stay **local**; they are excluded from cloud sync, included in the JSON export, and removable with "Clear parent corner data", "Delete all data" or by deleting nothing in the cloud (nothing is there).
+- Check-ins and journal text can reveal parental mental-health information, which some laws treat as sensitive: keep local-only, add counsel review before any sync, and never include in analytics or AI prompts.
+- ZIP codes are manually typed, validated as 5 digits, never auto-detected (no geolocation API use; Permissions-Policy blocks it), never added to URLs or requests, and not remembered unless the parent opts in.
+- External links (all `https`, `rel="noopener noreferrer"`) leave the app; the third parties' own privacy practices apply. Labeled on every card.
+- No children's data is used by this module. No precise location is collected from anyone.
+- Crisis wording (911, 988) is US-centric: localize before launching outside the US. The module states it is general wellbeing support, not therapy.

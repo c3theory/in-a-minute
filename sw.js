@@ -1,5 +1,5 @@
-const VER='gam-v2';
-const FILES=['./','index.html','styles.css','manifest.webmanifest','src/content.js','src/core.js','src/cloud.js','privacy.html','src/app.js','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','fonts/fredoka-latin-400-normal.woff2','fonts/fredoka-latin-600-normal.woff2','fonts/dm-sans-latin-400-normal.woff2','fonts/dm-sans-latin-700-normal.woff2'];
+const VER='gam-v3';
+const FILES=['./','index.html','styles.css','manifest.webmanifest','src/content.js','src/core.js','src/parent.js','src/cloud.js','privacy.html','src/app.js','icons/icon.svg','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','fonts/fredoka-latin-400-normal.woff2','fonts/fredoka-latin-600-normal.woff2','fonts/dm-sans-latin-400-normal.woff2','fonts/dm-sans-latin-700-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VER).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==VER).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

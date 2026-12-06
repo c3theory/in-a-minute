@@ -94,3 +94,12 @@ dialog::backdrop{background:rgba(36,59,51,.55)}
 .avatar::before{content:attr(data-l)}
 .mission .eyebrow,.card.sun .eyebrow,.card.coral .eyebrow{color:var(--ink)}
 .feel button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
+
+.secgrid{display:grid;gap:12px;margin:14px 0}
+.seccard{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:var(--r);box-shadow:4px 5px 0 var(--ink);background:var(--card)}
+.seccard:nth-child(3n+1){background:#DDE2F6}.seccard:nth-child(3n+2){background:#FBE3A5}.seccard:nth-child(3n){background:#F8D3CB}
+.seccard strong{font:600 1.15rem var(--head)}.seccard span{font-weight:400;color:var(--ink)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.badge.ext{background:var(--sky);color:var(--ink);text-transform:none;letter-spacing:0;font-size:.78rem;white-space:normal}
+.tabs button{font-size:.72rem;padding:6px 2px}
+@media(min-width:420px){.tabs button{font-size:.78rem}}

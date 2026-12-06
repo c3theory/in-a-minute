@@ -145,7 +145,7 @@ test('export excludes pin hash; delete-all wipes storage and returns to onboardi
 test('responsive + accessibility basics at 320, 390 and 1024 widths on every tab',async()=>{
   for(const w of [320,390,1024]){
     const pg=await mk({viewport:{width:w,height:760}});await onboard(pg,[['Sunny','6']]);
-    for(const t of ['Reset','Calm','Together','Grown-ups']){
+    for(const t of ['Reset','Calm','Together','For me','Grown-ups']){
       await pg.getByRole('button',{name:t,exact:true}).click();
       const o=await pg.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth}));assert.ok(o.sw<=o.cw+1,`${t}@${w} overflow ${o.sw}>${o.cw}`);
       const bad=await pg.evaluate(()=>[...document.querySelectorAll('button,select,input,textarea')].filter(e=>!e.closest('[hidden]')&&!(e.getAttribute('aria-label')||e.textContent.trim()||(e.id&&document.querySelector(`label[for="${e.id}"]`))||e.closest('label'))).map(e=>e.outerHTML.slice(0,80)));
