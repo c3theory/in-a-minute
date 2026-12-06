@@ -17,9 +17,9 @@ Redesigned UI, wheel, age-adaptive activities, parent approval flow, safety safe
 ## Test results (actual, this container, Chromium via Playwright; Node 22)
 `npm test` → **50 pass, 0 fail**:
 - 14 core unit tests (rules, wheel alignment n=1..12, toddler/safety no-games, screening, limits, migration, cloud payload minimization).
-- 11 API tests with mocked fetch/Stripe (auth required, live-key guard, SITE_URL-pinned redirects, webhook signature rejection and subscription upserts, account deletion order, RLS schema assertions, no secrets in client code).
-- 18 browser regression tests (carried over from v0.2) run **under the production CSP**.
-- 9 cloud/billing browser tests against a mocked Supabase/Stripe (consent gating, minimal upload, second-device load, offline then resume, premium from subscription, Stripe-host-only redirects, delete cloud copy/account/all).
+- 8 API tests with mocked fetch/Stripe (auth required, live-key guard, SITE_URL-pinned redirects, webhook signature rejection and subscription upserts, account deletion order, RLS schema assertions, no secrets in client code).
+- 17 browser regression tests (carried over from v0.2) run **under the production CSP**.
+- 9 cloud/billing browser tests (incl. account-card axe scan) against a mocked Supabase/Stripe (consent gating, minimal upload, second-device load, offline then resume, premium from subscription, Stripe-host-only redirects, delete cloud copy/account/all).
 - 2 axe-core suites (390px and 1024px; every onboarding step, reset flow stage, calm tools, together, grown-ups, dialogs, privacy page) plus account-card scan: **0 WCAG 2.x A/AA violations**.
 
 ## NOT verified (cannot be from this container)
