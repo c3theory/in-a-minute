@@ -120,7 +120,7 @@ test('PIN gates grown-up tab and approvals',async()=>{
 });
 test('calm: timer, breathing, steps, check-in saves feeling only',async()=>{
   const pg=await mk();await onboard(pg);await pg.getByRole('button',{name:'Calm'}).click();
-  await pg.click('#pauseStart');await pg.waitForTimeout(2200);assert.match(await pg.textContent('#clock'),/0:5\d/);await pg.click('#pauseStop');assert.equal((await pg.textContent('#clock')).trim(),'0:60'.replace('0:60','0:60'));
+  await pg.click('#pauseStart');await pg.waitForTimeout(2200);assert.match(await pg.textContent('#clock'),/0:5\d/);await pg.click('#pauseStop');assert.equal((await pg.textContent('#clock')).trim(),'1:00');
   await pg.getByRole('button',{name:'Bubble breath'}).click();await pg.click('#breathGo');assert.match(await pg.getAttribute('#breath','class'),/run/);assert.match(await pg.textContent('#blabel'),/Breathe in/);
   await pg.getByRole('button',{name:'Squeeze and melt'}).click();assert.match(await pg.textContent('#calmstep'),/lemons|Squeeze|Tense/);
   await pg.getByRole('button',{name:'Next',exact:true}).click();

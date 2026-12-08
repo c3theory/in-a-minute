@@ -103,3 +103,5 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .badge.ext{background:var(--sky);color:var(--ink);text-transform:none;letter-spacing:0;font-size:.78rem;white-space:normal}
 .tabs button{font-size:.72rem;padding:6px 2px}
 @media(min-width:420px){.tabs button{font-size:.78rem}}
+
+button.rm{min-height:44px;min-width:44px;padding:8px 14px;background:#F8D3CB;box-shadow:0 3px 0 var(--ink);border-style:solid}
