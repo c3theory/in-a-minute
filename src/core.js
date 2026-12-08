@@ -53,7 +53,7 @@ function can(state, feature){ return C.PLAN[isPremium(state)?'premium':'free'][f
 function customCount(state){ return state.profiles.reduce((n,p)=>n+Object.values(p.custom||{}).reduce((a,b)=>a+b.length,0),0); }
 function canAddProfile(state){ return state.profiles.length < can(state,'profiles'); }
 function canAddCustom(state){ return customCount(state) < can(state,'customActivities'); }
-function emptyState(){ return {v:SCHEMA_VERSION,onboarded:false,profiles:[],activeId:null,history:[],checkins:[],rules:C.DEFAULT_RULES.slice(),responsibilities:[],meetings:[],settings:{tier:'free',pinHash:null,reducedSound:false},parent:PA.emptyParent(),sub:null,sync:{enabled:false,lastRemoteAt:null,lastSyncAt:null},updatedAt:0}; }
+function emptyState(){ return {v:SCHEMA_VERSION,onboarded:false,profiles:[],activeId:null,history:[],checkins:[],rules:C.DEFAULT_RULES.slice(),responsibilities:[],meetings:[],settings:{tier:'free',pinHash:null,reducedSound:false,motion:'auto',textSize:'normal'},parent:PA.emptyParent(),sub:null,sync:{enabled:false,lastRemoteAt:null,lastSyncAt:null},updatedAt:0}; }
 // Versioned migration; unknown newer versions fail closed (reset-proof: kept untouched by caller).
 function migrate(d){
   if(!d||typeof d!=='object') return emptyState();

@@ -20,7 +20,7 @@ const today=()=>{ const d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1
 const active=()=>state.profiles.find(p=>p.id===state.activeId)||state.profiles[0];
 const grp=()=>Core.ageGroup(active().band);
 const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
-const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced=()=>state.settings.motion==='reduce'||(state.settings.motion!=='full'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 function ask(title,body,{confirm='OK',cancel='Cancel',pin=false,input=null}={}){
   return new Promise(res=>{
     const d=$('dlg'); const pinEl=pin&&state.settings.pinHash?h('input',{type:'password',inputmode:'numeric',autocomplete:'off',id:'dlgpin','aria-label':'Grown-up PIN',maxlength:8}):null;
@@ -51,15 +51,16 @@ async function switchChild(){
   d.replaceChildren(h('h2',{id:'dlgTitle'},'Who is playing?'),list,h('button',{type:'button',class:'wide',onclick:()=>d.close()},'Close')); d.showModal(); d.oncancel=null;
 }
 function go(t){ stopBreath(); tab=t; render(); $('view').focus({preventScroll:true}); window.scrollTo(0,0); }
+function applyLook(){ const b=document.body, on=state.onboarded&&state.profiles.length, p=on&&active(); b.dataset.age=p?({'2':'young','4':'young','6':'mid','9':'mid','13':'teen','16':'teen'})[p.band]||'mid':'young'; b.dataset.area=on&&tab==='too'?'nook':''; b.dataset.motion=reduced()?'reduce':''; b.dataset.text=state.settings.textSize==='large'?'large':''; }
 function render(){
-  shell(); const v=$('view'); let c;
+  shell(); applyLook(); const v=$('view'); let c;
   if(!state.onboarded||!state.profiles.length) c=viewOnboarding();
   else c=({reset:viewReset,calm:viewCalm,together:viewTogether,too:viewToo,grown:viewGrown})[tab]();
   c.classList.add('view-in'); v.replaceChildren(c);
 }
 
 // ---------- onboarding ----------
-function dialSvg(cls){ return h('span',{class:cls,html:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F4B84D"/><path d="M24 24V7a17 17 0 0 1 14.7 8.5z" fill="#E47D69"/><circle cx="24" cy="24" r="21" fill="none" stroke="#243B33" stroke-width="2.5"/><circle cx="24" cy="24" r="3" fill="#243B33"/></svg>'}); }
+function dialSvg(cls){ return h('span',{class:cls,html:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F3CB68"/><path d="M24 24V7a17 17 0 0 1 14.7 8.5z" fill="#E9A99D"/><circle cx="24" cy="24" r="21" fill="none" stroke="#4A3426" stroke-width="2.5"/><circle cx="24" cy="24" r="3" fill="#4A3426"/></svg>'}); }
 function viewOnboarding(){
   const s=onb.step, W=h('div',{class:'onb'}), next=(label,fn,dis)=>h('button',{class:'primary wide',type:'button',disabled:dis,onclick:fn},label), back=()=>h('button',{class:'ghost wide',type:'button',onclick:()=>{onb.step--;render();}},'Back');
   const dots=h('div',{class:'stepper',role:'img','aria-label':'Step '+(s+1)+' of 5'},[0,1,2,3,4].map(i=>h('i',{class:i<=s?'on':''})));
@@ -93,10 +94,12 @@ const CAT_LABEL=k=>ACTIVITIES[k][0];
 function newFlow(mode){ return {step:'setup',mode:mode||'discipline',category:mode==='reward'?'reward':'listen',safe:false,rot:0,sel:null,feeling:null,next:[],note:'',saveNote:false,repair:[],spun:false}; }
 function opts(){ const p=active(); return Core.eligibleOptions(p,p.band,flow.mode,flow.category); }
 function stepper(n){ return h('div',{class:'stepper','aria-hidden':'true'},[0,1,2,3,4].map(i=>h('i',{class:i<=n?'on':''}))); }
+const sceneEl=k=>h('div',{class:'scene','aria-hidden':'true',html:Art.scene(k)});
 function viewReset(){
   if(!flow) flow=newFlow();
   const p=active(), f=flow;
   const w=h('div',{});
+  if(f.step==='setup') w.append(sceneEl(grp()==='teen'?'sunrise':'carpet'),h('div',{class:'hello'},h('div',{class:'eyebrow'},'Welcome to the carpet'),h('h2',{},'Hi '+p.name+', ready for a minute?')));
   if(f.step==='setup'){
     const cats=Object.entries(ACTIVITIES).filter(([k])=>f.mode==='reward'?k==='reward':k!=='reward');
     const sel=h('select',{id:'cat',onchange:e=>{f.category=e.target.value;f.safe=false;render();}},cats.map(([k,v])=>h('option',{value:k,selected:k===f.category},v[0])));
@@ -121,16 +124,21 @@ function viewReset(){
   return w;
 }
 const stars=()=>h('div',{class:'stars','aria-hidden':'true'},h('span',{},'✦'),h('span',{},'✦'),h('span',{},'✦'));
-const COLORS=['#F4B84D','#8E9CD8','#E47D69','#3D7765','#FFE3A3','#C6CDF0','#F3B5A8','#8FBBA9'];
+const COLORS=['#F3CB68','#B3CDE7','#E9A99D','#A6C5A0','#C7B6DD','#F8DE9B','#CFE0F0','#F2C5BB'];
 function drawWheel(cv,a,mode){
-  const ctx=cv.getContext('2d'), n=a.length; ctx.clearRect(0,0,700,700);
+  const ctx=cv.getContext('2d'), n=a.length, INK='#4A3426'; ctx.clearRect(0,0,700,700);
+  // scalloped honey rim with lights
+  ctx.beginPath(); ctx.arc(350,350,348,0,7); ctx.fillStyle='#F3CB68'; ctx.fill(); ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
+  for(let k=0;k<24;k++){ const t=k/24*Math.PI*2; ctx.beginPath(); ctx.arc(350+337*Math.cos(t),350+337*Math.sin(t),6,0,7); ctx.fillStyle=k%2?'#FFF4DF':'#E9A99D'; ctx.fill(); }
   a.forEach((x,i)=>{ const step=2*Math.PI/n, mid=-Math.PI/2+i*step, s=mid-step/2;
-    ctx.beginPath(); ctx.moveTo(350,350); ctx.arc(350,350,336,s,s+step); ctx.closePath(); ctx.fillStyle=COLORS[i%COLORS.length]; ctx.fill(); ctx.strokeStyle='#243B33'; ctx.lineWidth=6; ctx.stroke();
-    ctx.save(); ctx.translate(350+220*Math.cos(mid),350+220*Math.sin(mid)); let ang=mid+Math.PI/2; if(Math.cos(ang)<0) ang+=Math.PI; ctx.rotate(ang);
-    ctx.fillStyle=[3].includes(i%8)?'#fff':'#243B33'; ctx.font='600 '+(n>8?21:25)+'px Fredoka,system-ui,sans-serif'; ctx.textAlign='center';
+    ctx.beginPath(); ctx.moveTo(350,350); ctx.arc(350,350,318,s,s+step); ctx.closePath(); ctx.fillStyle=COLORS[i%COLORS.length]; ctx.fill(); ctx.strokeStyle=INK; ctx.lineWidth=5; ctx.stroke();
+    ctx.save(); ctx.translate(350+212*Math.cos(mid),350+212*Math.sin(mid)); let ang=mid+Math.PI/2; if(Math.cos(ang)<0) ang+=Math.PI; ctx.rotate(ang);
+    ctx.fillStyle=INK; ctx.font='600 '+(n>8?22:26)+'px Fredoka,system-ui,sans-serif'; ctx.textAlign='center';
     const words=x.m[0].split(' '), lines=[]; let line=''; words.forEach(w=>{ if((line+' '+w).trim().length>13&&line){lines.push(line);line=w}else line=(line+' '+w).trim()}); if(line) lines.push(line);
-    lines.slice(0,3).forEach((l,j)=>ctx.fillText(l,0,(j-(Math.min(lines.length,3)-1)/2)*27+8,150)); ctx.restore(); });
-  ctx.beginPath(); ctx.arc(350,350,66,0,Math.PI*2); ctx.fillStyle='#243B33'; ctx.fill(); ctx.fillStyle='#FFF5E5'; ctx.font='600 26px Fredoka,system-ui,sans-serif'; ctx.textAlign='center'; ctx.fillText(mode==='reward'?'YAY!':'FIX IT',350,360);
+    lines.slice(0,3).forEach((l,j)=>ctx.fillText(l,0,(j-(Math.min(lines.length,3)-1)/2)*28+8,150)); ctx.restore(); });
+  // sun-style centre badge
+  ctx.beginPath(); ctx.arc(350,350,72,0,7); ctx.fillStyle='#F3CB68'; ctx.fill(); ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
+  ctx.fillStyle=INK; ctx.font='600 28px Fredoka,system-ui,sans-serif'; ctx.textAlign='center'; ctx.fillText(mode==='reward'?'YAY!':'FIX IT',350,361);
 }
 function viewPlay(w){
   const f=flow,p=active(),a=opts(),games=Core.gamesAllowed(p.band,f.mode,f.category); const box=h('div',{id:'choices'});
@@ -160,7 +168,7 @@ function viewReflect(w){
   const nxt=h('div',{class:'chips',role:'group','aria-label':'Next time I could'},NEXT_TIME[g].map(t=>h('button',{class:'chip',type:'button','aria-pressed':f.next.includes(t),onclick:()=>{f.next=f.next.includes(t)?f.next.filter(z=>z!==t):[...f.next,t];render();}},t)));
   const note=h('textarea',{id:'note',rows:2,maxlength:200,'aria-label':'Optional note',oninput:e=>f.note=e.target.value},f.note);
   w.append(stepper(3),h('h1',{},'Let’s think it over'),h('p',{class:'note'},'Optional. Talk about these together. Nothing here is a test.'),
-    h('div',{class:'card sky'},h('ol',{},REFLECT[g].map(q=>h('li',{},q)))),h('div',{class:'card'},h('h3',{},'How are you feeling?'),feel,h('h3',{style:'margin-top:14px'},'Next time I could…'),nxt,
+    h('div',{class:'card story sky'},h('ol',{},REFLECT[g].map(q=>h('li',{},q)))),h('div',{class:'card'},h('h3',{},'How are you feeling?'),feel,h('h3',{style:'margin-top:14px'},'Next time I could…'),nxt,
     h('label',{for:'note'},'Note (optional)'),note,h('label',{class:'check'},h('input',{type:'checkbox',id:'savenote',checked:f.saveNote,onchange:e=>f.saveNote=e.target.checked}),h('span',{},'Save this note in the journal. Off by default.'))),
     h('button',{class:'primary wide',id:'toRepair',type:'button',onclick:()=>{f.step='repair';render();}},'Next: repair'),h('button',{class:'ghost wide',type:'button',onclick:()=>{f.step='repair';render();}},'Skip'));
 }
@@ -182,7 +190,7 @@ function viewCalm(){
   w.append(h('h1',{},'Calm corner'),h('p',{class:'note'},'Anyone can ask for a minute. Stay close if needed. There is no deadline for feelings.'));
   // pause dial
   const R=70,C=2*Math.PI*R, left=calm.left??60;
-  const dial=h('div',{class:'card sky'},h('h3',{},'Take a minute'),h('div',{class:'dial'},h('span',{html:'<svg viewBox="0 0 170 170" aria-hidden="true"><circle cx="85" cy="85" r="70" fill="none" stroke="#fff" stroke-width="14"/><circle id="ring" cx="85" cy="85" r="70" fill="none" stroke="#3D7765" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-left/60))+'"/></svg>'}),h('div',{class:'t',id:'clock',role:'timer'},left>0?mmss(left):'Ready when you are')),
+  const dial=h('div',{class:'card sun'},h('h3',{},'Take a minute'),h('div',{class:'dial'},h('span',{html:'<svg viewBox="0 0 170 170" aria-hidden="true"><circle cx="85" cy="85" r="70" fill="none" stroke="#FFF4DF" stroke-width="14"/><circle id="ring" cx="85" cy="85" r="70" fill="none" stroke="#4A3426" stroke-width="14" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-left/60))+'"/></svg>'}),h('div',{class:'t',id:'clock',role:'timer'},left>0?mmss(left):'Ready when you are')),
     h('div',{class:'row'},h('button',{class:'primary grow',id:'pauseStart',type:'button',onclick:startPause},calm.run?'Restart':'Start minute'),h('button',{class:'grow',id:'pauseStop',type:'button',onclick:stopPause},'Stop')),h('p',{class:'note'},'Optional timer. It is a pause, not a punishment. Take longer if you need it.'));
   w.append(dial);
   // activities
@@ -265,6 +273,10 @@ function viewGrown(){
     h('div',{class:'plan'},h('div',{},h('strong',{},'Free'),h('ul',{},h('li',{},'All calm tools & reset wheel'),h('li',{},'2 child profiles'),h('li',{},'3 custom activities'),h('li',{},'Export & delete data'))),h('div',{},h('strong',{},'Premium'),h('ul',{},h('li',{},'Up to 8 profiles'),h('li',{},'More custom activities'),h('li',{},'Family meeting planner'),h('li',{},'Future: more content')))),
     h('label',{class:'check'},h('input',{type:'checkbox',id:'premium',checked:state.settings.tier==='premium',onchange:e=>{ state.settings.tier=e.target.checked?'premium':'free'; save(); render(); }}),h('span',{},'Preview Premium on this device (no payment)')),h('p',{class:'note',id:'plannote',role:'status'})));
   w.append(accountCard());
+  // display & accessibility
+  w.append(h('div',{class:'card'},h('h3',{},'Display & accessibility'),h('p',{class:'note'},'Saved on this device.'),
+    h('label',{for:'motion'},'Motion'),h('select',{id:'motion',onchange:e=>{state.settings.motion=e.target.value;save();render();}},[['auto','Follow my device'],['reduce','Reduce motion'],['full','Allow motion']].map(([v,l])=>h('option',{value:v,selected:state.settings.motion===v},l))),
+    h('label',{class:'check'},h('input',{type:'checkbox',id:'bigtext',checked:state.settings.textSize==='large',onchange:e=>{state.settings.textSize=e.target.checked?'large':'normal';save();render();}}),h('span',{},'Larger text'))));
   // privacy
   const pin=h('input',{type:'password',inputmode:'numeric',id:'newpin',maxlength:8,'aria-label':'New PIN',autocomplete:'new-password'});
   w.append(h('div',{class:'card'},h('h3',{},'Privacy & data'),h('p',{class:'note'},'On this device: nicknames, age bands, completed activities, optional notes. In the cloud only if you sign in and turn sync on (never notes). No ads, analytics or tracking. '),
@@ -289,7 +301,7 @@ const ext=(r)=>h('a',{class:'btn small',href:r.url,target:'_blank',rel:'noopener
 const extBadge=()=>h('span',{class:'badge ext'},Parent.EXTERNAL_LABEL);
 function saveResource(r){ const d=PD(); if(d.saved.some(x=>x.url===r.url)){ tt_.msg='Already in your saved resources.'; return; } if(d.saved.length>=100){ tt_.msg='You can save up to 100 resources.'; return; } d.saved.unshift({id:uid(),title:r.name||r.title,url:r.url,cat:r.cat||(tt_.cat&&r.cats&&r.cats.includes(tt_.cat)?tt_.cat:(r.cats?r.cats[0]:'family')),note:'',source:r.source||'directory',savedAt:new Date().toISOString()}); save(); tt_.msg='Saved to your resources.'; say('Saved.'); }
 function viewToo(){
-  const w=h('div',{});
+  const w=h('div',{}); w.append(sceneEl('nook'));
   if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Gimme a Minute, Too'),h('p',{class:'note'},'This corner is for parents and caregivers.'),unlockCard('Enter your PIN to open the parent corner.')); return w; }
   if(!state.settings.pinHash&&!parentOk){ w.append(h('h1',{},'Gimme a Minute, Too'),h('div',{class:'card sun'},h('h3',{},'Just for grown-ups'),h('p',{},'This corner is a support space for parents and caregivers. Please hand the device back to an adult.'),h('button',{class:'primary wide',id:'parentok',type:'button',onclick:()=>{ parentOk=true; render(); }},'I’m a parent or caregiver'),h('p',{class:'note'},'Tip: set a PIN in Grown-ups to keep this corner adult-only on a shared device. The PIN is a local convenience, not real security.'))); return w; }
   const back=()=>h('button',{class:'small ghost',type:'button',id:'toohome',onclick:()=>pgo('home')},'← Gimme a Minute, Too');
