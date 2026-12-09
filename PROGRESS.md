@@ -1,4 +1,5 @@
 # Gimme a Minute — progress (v0.4 private beta)
+> Update 2 complete at code level: see UPDATE-2-CHANGELOG.md, COMMERCIAL-READINESS.md, RELEASE-GATE.md, DEPLOYMENT-REMAINING.md, OPERATING-COSTS.md.
 Offline-first PWA (renamed from "In a Minute"). Local-only by default; optional parent accounts + sync via Supabase and Stripe **test-mode** subscriptions are implemented but **not deployed or configured**. Live billing is blocked in code. Nothing has been purchased, deployed or merged.
 
 ## v0.4: "Gimme a Minute, Too" (parent-only support corner, nav entry "For me")
