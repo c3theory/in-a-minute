@@ -65,7 +65,8 @@ input[type=checkbox],input[type=radio]{width:24px;height:24px;accent-color:#5E8A
 .avatar{width:36px;height:36px;border-radius:50%;border:2.5px solid var(--ink);display:grid;place-items:center;font:600 1rem var(--head);background:var(--lav)}
 .avatar::before{content:attr(data-l)}
 .scene{margin:10px -4px 0;border:2.5px solid var(--ink);border-radius:var(--r) var(--r) 10px 10px;overflow:hidden;box-shadow:var(--sh);background:var(--cream)}
-.scene svg{display:block;width:100%;height:auto}
+.scene svg{display:block;width:100%;height:auto;max-height:300px}
+.scene{max-width:100%}
 .hello{margin:14px 0 4px}.hello h1{margin-bottom:4px}
 .hero{text-align:center;padding:8px 0 4px}
 .wheelbox{position:relative;width:min(100%,380px);margin:18px auto 8px}

@@ -99,7 +99,7 @@ function viewReset(){
   if(!flow) flow=newFlow();
   const p=active(), f=flow;
   const w=h('div',{});
-  if(f.step==='setup') w.append(sceneEl(grp()==='teen'?'sunrise':'carpet'),h('div',{class:'hello'},h('div',{class:'eyebrow'},'Welcome to the carpet'),h('h2',{},'Hi '+p.name+', ready for a minute?')));
+  if(f.step==='setup') w.append(sceneEl(grp()==='teen'?'sunrise':'carpet'),h('div',{class:'hello'},h('div',{class:'eyebrow'},grp()==='teen'?'Take a breath':grp()==='mid'?'Story time':'Welcome to the carpet'),h('h2',{},(grp()==='teen'?'Hey '+p.name+'. Take a minute.':'Hi '+p.name+', ready for a minute?'))));
   if(f.step==='setup'){
     const cats=Object.entries(ACTIVITIES).filter(([k])=>f.mode==='reward'?k==='reward':k!=='reward');
     const sel=h('select',{id:'cat',onchange:e=>{f.category=e.target.value;f.safe=false;render();}},cats.map(([k,v])=>h('option',{value:k,selected:k===f.category},v[0])));
