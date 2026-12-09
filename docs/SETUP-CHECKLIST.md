@@ -21,7 +21,7 @@ Everything below needs your accounts or decisions. Nothing has been deployed, pu
 ## D. Vercel (Hobby/free)
 1. Import the GitHub repo; Framework preset **Other**; no build command; output directory root.
 2. Project → Settings → Environment Variables (Preview and Production as desired):
-   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY` (sk_test_), `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`, `SITE_URL` (exact deployment URL, no trailing slash).
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY` (sk_test_), `STRIPE_PRICE_ID_MONTHLY` (legacy `STRIPE_PRICE_ID` still works), optional `STRIPE_PRICE_ID_ANNUAL`, `PRICE_DISPLAY_MONTHLY`, `PRICE_DISPLAY_ANNUAL`, `TRIAL_DAYS`, `STRIPE_WEBHOOK_SECRET`, `SITE_URL` (exact deployment URL, no trailing slash).
 3. Enable **Deployment Protection** (Vercel Authentication/password) so the beta is not publicly reachable. Do not attach a public domain yet.
 4. Redeploy after adding the webhook secret.
 
@@ -36,3 +36,6 @@ Everything below needs your accounts or decisions. Nothing has been deployed, pu
 - Child-development professional review of all activities (docs/PROFESSIONAL-REVIEW.md).
 - Manual screen-reader pass (VoiceOver, TalkBack) and real-device testing.
 - Owner approval for any live Stripe keys, custom domain, or public launch.
+
+
+> Update 2: see `DEPLOYMENT-REMAINING.md` for the current full list of owner actions, `RELEASE-GATE.md` for the public-release gate (`PUBLIC_RELEASE`), and `docs/BACKUP-RECOVERY.md`.

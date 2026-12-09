@@ -6,7 +6,10 @@ const lib = {
   send(res, code, body) { res.statusCode = code; res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)); },
   siteUrl() { return (env('SITE_URL') || (env('VERCEL_URL') ? 'https://' + env('VERCEL_URL') : '')).replace(/\/$/, ''); },
   // Billing is limited to Stripe TEST mode unless the owner explicitly sets ALLOW_LIVE_BILLING=true.
-  billingEnabled() { const k = env('STRIPE_SECRET_KEY'); return !!(k && env('STRIPE_PRICE_ID') && (k.startsWith('sk_test_') || env('ALLOW_LIVE_BILLING') === 'true')); },
+  // Price IDs are server-only. Display strings are public and come from env (never hard-coded here).
+  priceId(plan) { return plan === 'annual' ? env('STRIPE_PRICE_ID_ANNUAL') : (env('STRIPE_PRICE_ID_MONTHLY') || env('STRIPE_PRICE_ID')); },
+  pricing() { const p = {}; if (lib.priceId('monthly')) p.monthly = { label: env('PRICE_DISPLAY_MONTHLY') || 'Monthly' }; if (env('STRIPE_PRICE_ID_ANNUAL')) p.annual = { label: env('PRICE_DISPLAY_ANNUAL') || 'Annual' }; const t = parseInt(env('TRIAL_DAYS'), 10); p.trialDays = t > 0 && t <= 30 ? t : 0; return p; },
+  billingEnabled() { const k = env('STRIPE_SECRET_KEY'); return !!(k && lib.priceId('monthly') && (k.startsWith('sk_test_') || env('ALLOW_LIVE_BILLING') === 'true')); },
   async sb(path, opts = {}) {
     const r = await fetch(env('SUPABASE_URL') + path, { ...opts, headers: { apikey: env('SUPABASE_SERVICE_ROLE_KEY'), authorization: 'Bearer ' + env('SUPABASE_SERVICE_ROLE_KEY'), 'content-type': 'application/json', ...(opts.headers || {}) } });
     const t = await r.text(); let b = null; try { b = t ? JSON.parse(t) : null; } catch (e) {}

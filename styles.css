@@ -121,3 +121,7 @@ body[data-area=nook] .scene{background:#F8EBDD}
 @media(max-width:360px){.feel{grid-template-columns:repeat(2,1fr)}.plan{grid-template-columns:1fr}.wordmark{font-size:1.15rem}}
 body[data-motion=reduce] *,body[data-motion=reduce] *::before,body[data-motion=reduce] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}.logo{animation:none}}
+
+.crash{position:fixed;inset:0;z-index:200;background:rgba(74,52,38,.6);display:grid;place-items:center;padding:16px}.crash .card{max-width:420px;margin:0}
+.checklist{list-style:none;padding:0;margin:6px 0}.checklist li{padding:4px 0}
+input[type=file]{width:100%;font:inherit;padding:10px;border:2.5px dashed var(--ink);border-radius:16px;background:#fff}

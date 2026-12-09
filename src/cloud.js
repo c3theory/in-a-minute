@@ -2,15 +2,15 @@
 // Everything fails soft: if cloud is unconfigured or offline the app keeps working locally.
 (function(){
 'use strict';
-const AUTH='gimmeaminute-auth', CFG='gimmeaminute-cfg';
-let cfg=null, sess=null;
+const AUTH='gimmeaminute-auth', CFG='gimmeaminute-cfg', REL='gimmeaminute-rel';
+let cfg=null, sess=null, pub=false, pricing={};
 const read=k=>{ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
 const write=(k,v)=>{ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
 async function j(url,opts){ const r=await fetch(url,opts); let b=null; try{ b=await r.json(); }catch(e){} if(!r.ok){ const err=new Error((b&&(b.msg||b.error_description||b.message||b.error))||('HTTP '+r.status)); err.status=r.status; throw err; } return b; }
 async function init(){
   sess=read(AUTH);
-  try{ const c=await j('/api/config',{headers:{accept:'application/json'}}); cfg=(c&&c.supabaseUrl&&c.supabaseAnonKey)?c:null; write(CFG,cfg); }
-  catch(e){ cfg=read(CFG); }   // offline or static host: reuse last known config
+  try{ const c=await j('/api/config',{headers:{accept:'application/json'}}); cfg=(c&&c.supabaseUrl&&c.supabaseAnonKey)?c:null; pub=!!(c&&c.publicRelease===true); pricing=(c&&c.pricing)||{}; write(CFG,cfg); write(REL,{pub,pricing}); }
+  catch(e){ cfg=read(CFG); const r=read(REL)||{}; pub=!!r.pub; pricing=r.pricing||{}; }   // offline or static host: reuse last known config
   return configured();
 }
 const configured=()=>!!cfg;
@@ -33,7 +33,7 @@ async function pull(){ const r=await rest('family_snapshots?select=data,updated_
 async function push(data){ const r=await rest('family_snapshots?on_conflict=user_id',{method:'POST',headers:{prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({user_id:sess.user.id,data,schema_version:data.v||1})}); return r&&r[0]||null; }
 async function deleteSnapshot(){ await rest('family_snapshots?user_id=eq.'+encodeURIComponent(sess.user.id),{method:'DELETE'}); }
 async function subscription(){ const r=await rest('subscriptions?select=status,current_period_end,cancel_at_period_end&user_id=eq.'+encodeURIComponent(sess.user.id)); return r&&r[0]||null; }
-async function api(path,method){ const t=await token(); const r=await fetch(path,{method:method||'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'}}); let b=null; try{ b=await r.json(); }catch(e){} if(!r.ok) throw new Error((b&&b.error)||('HTTP '+r.status)); return b; }
-async function deleteAccount(){ const b=await api('/api/account','DELETE'); store(null); return b; }
-window.Cloud={init,configured,billing,user,signUp,signIn,signOut,recover,pull,push,deleteSnapshot,subscription,checkout:()=>api('/api/checkout'),portal:()=>api('/api/portal'),deleteAccount};
+async function api(path,method,body){ const t=await token(); const r=await fetch(path,{method:method||'POST',headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:body?JSON.stringify(body):undefined}); let b=null; try{ b=await r.json(); }catch(e){} if(!r.ok) throw new Error((b&&b.error)||('HTTP '+r.status)); return b; }
+async function deleteAccount(){ const b=await api('/api/account','DELETE',{confirm:'DELETE'}); store(null); return b; }
+window.Cloud={init,configured,billing,user,signUp,signIn,signOut,recover,pull,push,deleteSnapshot,subscription,publicRelease:()=>pub,pricing:()=>pricing,checkout:plan=>api('/api/checkout','POST',{plan}),portal:()=>api('/api/portal'),deleteAccount};
 })();

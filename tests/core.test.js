@@ -66,3 +66,17 @@ test('cloud payload strips PIN, subscription cache, notes and sync metadata; pre
   assert.equal(C.isPremium(s),true);s.sub={status:'canceled'};assert.equal(C.isPremium(s),false);
   const m=C.mergeCloud(s,{profiles:[{id:'z',band:6}],settings:{pinHash:'evil'}});assert.equal(m.settings.pinHash,'abc');assert.equal(m.profiles[0].id,'z');
 });
+
+test('release gate: private beta open; public builds hide unreviewed features until reviewed',()=>{
+  assert.equal(C.BUILD_PUBLIC,false,'repository default is the private beta');
+  assert.deepEqual(C.releaseGate(false),{public:false,discipline:true,custom:true,parentModule:true});
+  assert.deepEqual(C.releaseGate(true),{public:true,discipline:false,custom:false,parentModule:false});
+  assert.equal(C.releaseGate('true').public,false,'only boolean true counts');
+  assert.equal(C.REVIEW.reviewed,false,'no professional approval is claimed');
+});
+test('parseBackup: validates, migrates and rejects bad files',()=>{
+  const good=C.emptyState();good.profiles=[{id:'a',name:'Sunny',band:'6',disabled:{},custom:{}}];good.onboarded=true;
+  const b=C.parseBackup(JSON.stringify(good));assert.equal(b.profiles[0].name,'Sunny');assert.ok(b.settings.motion);
+  for(const bad of ['not json','[]','{}','{"profiles":[],"settings":{}}',JSON.stringify({...good,v:999}),JSON.stringify({...good,profiles:[{id:'x',name:'N',band:'7'}]}),JSON.stringify({...good,profiles:[{id:1,name:'N',band:'6'}]})])
+    assert.throws(()=>C.parseBackup(bad),Error,bad.slice(0,30));
+});

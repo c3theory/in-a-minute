@@ -74,6 +74,18 @@ function progress(state, profileId, now){
 // Data that may leave the device: no PIN hash, no subscription cache, no free-text notes, no sync metadata.
 function cloudPayload(state){ const o=JSON.parse(JSON.stringify(state)); delete o.sub; delete o.sync; delete o.parent; /* parent-support data never leaves the device */ delete o.settings.pinHash; o.history.forEach(x=>{ x.note=''; }); o.meetings.forEach(x=>{ x.notes=''; }); return o; }
 function mergeCloud(local, cloud){ const m=migrate(cloud); m.settings.pinHash=local.settings.pinHash; m.settings.tier=local.settings.tier; m.sub=local.sub; m.sync=local.sync; m.parent=local.parent; return m; }
-const api={isPremium,cloudPayload,mergeCloud,SCHEMA_VERSION,ageGroup,gamesAllowed,needsSafetyConfirm,baseOptions,allOptions,eligibleOptions,instructionFor,pickIndex,spinTotal,segmentAtPointer,validateCustom,can,customCount,canAddProfile,canAddCustom,emptyState,migrate,progress};
+// Public-release safeguards. BUILD_PUBLIC is flipped only in the release commit; the server can also force it (PUBLIC_RELEASE=true).
+// Until a qualified professional reviews the content (REVIEW.reviewed), public builds hide unreviewed features.
+const BUILD_PUBLIC=false, REVIEW={reviewed:false,reviewer:null,version:null};
+function releaseGate(serverPublic){ const pub=BUILD_PUBLIC||serverPublic===true, ok=!pub||REVIEW.reviewed; return {public:pub,discipline:ok,custom:ok,parentModule:ok}; }
+// Validates and migrates an exported backup; throws a readable Error when it is not a Gimme a Minute export.
+function parseBackup(text){
+  let d; try{ d=JSON.parse(text); }catch(e){ throw new Error('That file is not valid JSON.'); }
+  if(!d||typeof d!=='object'||Array.isArray(d)||!Array.isArray(d.profiles)||!d.settings||typeof d.settings!=='object') throw new Error('That file does not look like a Gimme a Minute export.');
+  if(+d.v>SCHEMA_VERSION) throw new Error('This export is from a newer version of the app. Update the app and try again.');
+  if(d.profiles.length<1||d.profiles.length>50||d.profiles.some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||!(String(p.band) in {2:1,4:1,6:1,9:1,13:1,16:1}))) throw new Error('The profiles in that file are not valid.');
+  return migrate(d);
+}
+const api={releaseGate,parseBackup,BUILD_PUBLIC,REVIEW,isPremium,cloudPayload,mergeCloud,SCHEMA_VERSION,ageGroup,gamesAllowed,needsSafetyConfirm,baseOptions,allOptions,eligibleOptions,instructionFor,pickIndex,spinTotal,segmentAtPointer,validateCustom,can,customCount,canAddProfile,canAddCustom,emptyState,migrate,progress};
 if(typeof module!=='undefined') module.exports=api; else root.Core=api;
 })(typeof window!=='undefined'?window:globalThis);

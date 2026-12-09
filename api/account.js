@@ -5,6 +5,8 @@ const lib = require('./_lib');
 module.exports = async (req, res) => {
   if (req.method !== 'DELETE') return lib.send(res, 405, { error: 'Method not allowed' });
   const user = await lib.authUser(req); if (!user) return lib.send(res, 401, { error: 'Sign in required' });
+  let body = req.body; if (Buffer.isBuffer(body)) body = body.toString(); if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
+  if (!body || body.confirm !== 'DELETE') return lib.send(res, 400, { error: 'Confirmation required: send {"confirm":"DELETE"}.' });
   try {
     const customer = await lib.customerFor(user.id);
     if (customer && process.env.STRIPE_SECRET_KEY) { try { await lib.stripeFactory().customers.del(customer); } catch (e) { if (!(e && e.code === 'resource_missing')) throw e; } }

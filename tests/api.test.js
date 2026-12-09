@@ -14,7 +14,7 @@ test('config: empty when unset, keys when set, billing only in test mode',()=>{
   let r=mkRes();H.config(req('GET'),r);assert.equal(r.body.supabaseUrl,ENV.SUPABASE_URL);assert.equal(r.body.billing,true);assert.ok(!JSON.stringify(r.body).includes('svc'));
   process.env.STRIPE_SECRET_KEY='sk_live_abc';r=mkRes();H.config(req('GET'),r);assert.equal(r.body.billing,false);
   process.env.ALLOW_LIVE_BILLING='true';r=mkRes();H.config(req('GET'),r);assert.equal(r.body.billing,true);
-  delete process.env.SUPABASE_URL;r=mkRes();H.config(req('GET'),r);assert.deepEqual(r.body,{});
+  delete process.env.SUPABASE_URL;r=mkRes();H.config(req('GET'),r);assert.deepEqual(r.body,{publicRelease:false,pricing:{monthly:{label:'Monthly'},trialDays:0}});
 });
 test('checkout: method, auth, live-key guard, success uses verified user and SITE_URL',async()=>{
   let r=mkRes();await H.checkout(req('GET'),r);assert.equal(r.code,405);
@@ -31,7 +31,9 @@ test('portal requires auth and a customer',async()=>{
 test('account deletion: auth required; deletes stripe customer then auth user',async()=>{
   let r=mkRes();await H.account(req('DELETE'),r);assert.equal(r.code,401);assert.ok(!calls.some(c=>/admin\/users/.test(c.url||'')));
   r=mkRes();await H.account(req('GET','good'),r);assert.equal(r.code,405);
-  r=mkRes();await H.account(req('DELETE','good'),r);assert.equal(r.code,200);
+  r=mkRes();await H.account(req('DELETE','good'),r);assert.equal(r.code,400,'needs explicit confirm');assert.ok(!calls.some(c=>/admin\/users/.test(c.url||'')));
+  r=mkRes();await H.account(req('DELETE','good',{body:{confirm:'nope'}}),r);assert.equal(r.code,400);
+  r=mkRes();await H.account(req('DELETE','good',{body:{confirm:'DELETE'}}),r);assert.equal(r.code,200);
   assert.ok(calls.some(c=>c.stripe==='del'&&c.id==='cus_1'));const d=calls.find(c=>/\/auth\/v1\/admin\/users\/u1$/.test(c.url||''));assert.equal(d.o.method,'DELETE');assert.equal(d.o.headers.authorization,'Bearer svc');
 });
 function signed(type,obj){ const payload=JSON.stringify({id:'evt_1',type,data:{object:obj}}); const sig=Stripe.webhooks.generateTestHeaderString({payload,secret:'whsec_test'}); return {method:'POST',headers:{'stripe-signature':sig},body:payload}; }
@@ -50,4 +52,17 @@ test('schema.sql enables RLS and owner-only policies on both tables; no anon gra
 });
 test('no secrets or service keys referenced in client code',()=>{
   const fs=require('fs');for(const f of ['src/app.js','src/cloud.js','src/core.js','src/content.js','index.html','sw.js']){const t=fs.readFileSync(__dirname+'/../'+f,'utf8');assert.ok(!/service_role|SERVICE_ROLE|sk_(test|live)_|whsec_/.test(t),f);}
+});
+
+test('pricing config: public labels only, price ids stay server-side, trial bounded, plan selection',async()=>{
+  Object.assign(process.env,{STRIPE_PRICE_ID_MONTHLY:'price_m',STRIPE_PRICE_ID_ANNUAL:'price_a',PRICE_DISPLAY_MONTHLY:'$X/mo',PRICE_DISPLAY_ANNUAL:'$Y/yr',TRIAL_DAYS:'7'});
+  let r=mkRes();H.config(req('GET'),r);assert.deepEqual(r.body.pricing,{monthly:{label:'$X/mo'},annual:{label:'$Y/yr'},trialDays:7});assert.ok(!JSON.stringify(r.body).includes('price_'));
+  r=mkRes();await H.checkout(req('POST','good',{body:{plan:'annual'}}),r);assert.equal(r.code,200);let a=calls.filter(c=>c.stripe==='checkout').pop().a;assert.equal(a.line_items[0].price,'price_a');assert.equal(a.subscription_data.trial_period_days,7);assert.equal(a.subscription_data.metadata.plan,'annual');
+  r=mkRes();await H.checkout(req('POST','good',{body:JSON.stringify({plan:'bogus'})}),r);a=calls.filter(c=>c.stripe==='checkout').pop().a;assert.equal(a.line_items[0].price,'price_m');
+  process.env.TRIAL_DAYS='999';assert.equal(lib.pricing().trialDays,0);delete process.env.STRIPE_PRICE_ID_ANNUAL;r=mkRes();await H.checkout(req('POST','good',{body:{plan:'annual'}}),r);assert.equal(r.code,400);
+  delete process.env.STRIPE_PRICE_ID_MONTHLY;delete process.env.PRICE_DISPLAY_MONTHLY;delete process.env.PRICE_DISPLAY_ANNUAL;delete process.env.TRIAL_DAYS;
+});
+test('config: PUBLIC_RELEASE flag is exposed only when exactly "true"',()=>{
+  let r=mkRes();H.config(req('GET'),r);assert.equal(r.body.publicRelease,false);process.env.PUBLIC_RELEASE='yes';r=mkRes();H.config(req('GET'),r);assert.equal(r.body.publicRelease,false);
+  process.env.PUBLIC_RELEASE='true';r=mkRes();H.config(req('GET'),r);assert.equal(r.body.publicRelease,true);delete process.env.PUBLIC_RELEASE;
 });

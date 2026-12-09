@@ -10,6 +10,16 @@ let memOnly=false, state, tab='reset', unlocked=false, flow=null, calm={}, onb={
 function load(){ try{ let r=localStorage.getItem(KEY); if(!r){ r=localStorage.getItem('inaminute-v1'); if(r){ localStorage.setItem(KEY,r); localStorage.removeItem('inaminute-v1'); } } return Core.migrate(r?JSON.parse(r):null);}catch(e){ memOnly=true; return Core.emptyState(); } }
 function persist(){ try{ localStorage.setItem(KEY,JSON.stringify(state)); $('storeWarn').hidden=true; }catch(e){ $('storeWarn').hidden=false; } }
 function save(){ state.updatedAt=Date.now(); persist(); scheduleSync(); }
+async function restoreBackup(e){
+  const f=e.target.files&&e.target.files[0], msg=$('restoremsg'); if(!f) return;
+  try{
+    if(f.size>5e6) throw new Error('That file is too large to be a backup.');
+    const b=Core.parseBackup(await f.text());
+    if(!await ask('Restore this backup?','This replaces the '+state.profiles.length+' profile(s) and history on this device with '+b.profiles.length+' profile(s) from the file. Export first if you want to keep the current data.',{confirm:'Restore',pin:true})){ e.target.value=''; return; }
+    b.settings.pinHash=state.settings.pinHash; b.settings.tier=state.settings.tier; b.sub=state.sub; b.sync=state.sync; b.parent=b.parent&&b.parent.v?b.parent:state.parent; b.onboarded=true; b.activeId=b.profiles.some(p=>p.id===b.activeId)?b.activeId:b.profiles[0].id;
+    state=b; flow=null; save(); render(); say('Backup restored.');
+  }catch(err){ if(msg) msg.textContent=err.message; say(err.message); e.target.value=''; }
+}
 async function hashPin(p){ const s='iam:'+p; if(window.crypto&&crypto.subtle){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); } let h=5381; for(const c of s) h=((h<<5)+h+c.charCodeAt(0))|0; return 'x'+h; }
 
 // ---------- dom helpers ----------
@@ -21,6 +31,22 @@ const active=()=>state.profiles.find(p=>p.id===state.activeId)||state.profiles[0
 const grp=()=>Core.ageGroup(active().band);
 const mmss=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 const reduced=()=>state.settings.motion==='reduce'||(state.settings.motion!=='full'&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+const gate=()=>Core.releaseGate(window.Cloud&&Cloud.publicRelease&&Cloud.publicRelease());
+const lockedCard=(what)=>h('div',{class:'card sky',id:'gatecard'},h('h3',{},what+' is coming after review'),h('p',{},'This part of Gimme a Minute is being reviewed by qualified professionals before it is available in the public release.'),h('p',{class:'note'},'Calm tools, celebrations, Together and your family data are not affected.'));
+// ---------- error recovery ----------
+let crashed=false;
+function crash(err){
+  if(crashed) return; crashed=true; try{ console.error(err); }catch(e){}
+  const o=document.createElement('div'); o.id='crash'; o.setAttribute('role','alertdialog'); o.setAttribute('aria-modal','true'); o.setAttribute('aria-labelledby','crashT'); o.className='crash';
+  const box=document.createElement('div'); box.className='card';
+  const add=(tag,txt,fn,cls,id)=>{ const e=document.createElement(tag); e.textContent=txt; if(cls) e.className=cls; if(id) e.id=id; if(fn) e.onclick=fn; box.append(e); return e; };
+  add('h2','Something went wrong').id='crashT'; add('p','Your saved data is still on this device. You can reload, or download a backup first.');
+  add('button','Reload the app',()=>location.reload(),'primary wide','crash-reload');
+  add('button','Download a backup',()=>{ try{ const raw=localStorage.getItem(KEY)||'{}'; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'})); a.download='gimme-a-minute-backup.json'; document.body.append(a); a.click(); a.remove(); }catch(e){} },'wide','crash-backup');
+  add('button','Erase local data and start over',()=>{ if(confirm('This deletes everything saved on this device. Download a backup first if you want one. Continue?')){ try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); } },'wide danger','crash-erase');
+  o.append(box); document.body.append(o); const b=$('crash-reload'); if(b) b.focus();
+}
+addEventListener('error',e=>{ if(/\/src\/|app\.js/.test(e.filename||'')) crash(e.error||e.message); });
 function ask(title,body,{confirm='OK',cancel='Cancel',pin=false,input=null}={}){
   return new Promise(res=>{
     const d=$('dlg'); const pinEl=pin&&state.settings.pinHash?h('input',{type:'password',inputmode:'numeric',autocomplete:'off',id:'dlgpin','aria-label':'Grown-up PIN',maxlength:8}):null;
@@ -52,7 +78,8 @@ async function switchChild(){
 }
 function go(t){ stopBreath(); tab=t; render(); $('view').focus({preventScroll:true}); window.scrollTo(0,0); }
 function applyLook(){ const b=document.body, on=state.onboarded&&state.profiles.length, p=on&&active(); b.dataset.age=p?({'2':'young','4':'young','6':'mid','9':'mid','13':'teen','16':'teen'})[p.band]||'mid':'young'; b.dataset.area=on&&tab==='too'?'nook':''; b.dataset.motion=reduced()?'reduce':''; b.dataset.text=state.settings.textSize==='large'?'large':''; }
-function render(){
+function render(){ try{ renderInner(); }catch(e){ crash(e); } }
+function renderInner(){
   shell(); applyLook(); const v=$('view'); let c;
   if(!state.onboarded||!state.profiles.length) c=viewOnboarding();
   else c=({reset:viewReset,calm:viewCalm,together:viewTogether,too:viewToo,grown:viewGrown})[tab]();
@@ -96,7 +123,7 @@ function opts(){ const p=active(); return Core.eligibleOptions(p,p.band,flow.mod
 function stepper(n){ return h('div',{class:'stepper','aria-hidden':'true'},[0,1,2,3,4].map(i=>h('i',{class:i<=n?'on':''}))); }
 const sceneEl=k=>h('div',{class:'scene','aria-hidden':'true',html:Art.scene(k)});
 function viewReset(){
-  if(!flow) flow=newFlow();
+  if(!flow||(!gate().discipline&&flow.mode==='discipline')) flow=newFlow(gate().discipline?undefined:'reward');
   const p=active(), f=flow;
   const w=h('div',{});
   if(f.step==='setup') w.append(sceneEl(grp()==='teen'?'sunrise':'carpet'),h('div',{class:'hello'},h('div',{class:'eyebrow'},grp()==='teen'?'Take a breath':grp()==='mid'?'Story time':'Welcome to the carpet'),h('h2',{},(grp()==='teen'?'Hey '+p.name+'. Take a minute.':'Hi '+p.name+', ready for a minute?'))));
@@ -105,8 +132,8 @@ function viewReset(){
     const sel=h('select',{id:'cat',onchange:e=>{f.category=e.target.value;f.safe=false;render();}},cats.map(([k,v])=>h('option',{value:k,selected:k===f.category},v[0])));
     const needsSafe=Core.needsSafetyConfirm(f.mode,f.category), games=Core.gamesAllowed(p.band,f.mode,f.category), o=opts(), all=Core.allOptions(p,p.band,f.mode,f.category);
     w.append(stepper(0),h('h1',{},f.mode==='reward'?'Celebrate '+p.name:'Reset time'),
-      h('div',{class:'seg',role:'group','aria-label':'Mode'},h('button',{type:'button','aria-pressed':f.mode==='discipline',onclick:()=>{flow=newFlow('discipline');render();}},'Make it right'),h('button',{type:'button','aria-pressed':f.mode==='reward',onclick:()=>{flow=newFlow('reward');render();}},'Celebrate')),
-      h('div',{class:'card'},h('div',{class:'eyebrow'},'Grown-up step'),h('label',{for:'cat'},f.mode==='reward'?'What are we celebrating?':'What happened?'),sel,h('p',{class:'note',id:'guide'},ACTIVITIES[f.category][1])));
+      h('div',{class:'seg',role:'group','aria-label':'Mode'},h('button',{type:'button',disabled:!gate().discipline,'aria-pressed':f.mode==='discipline',onclick:()=>{flow=newFlow('discipline');render();}},'Make it right'),h('button',{type:'button','aria-pressed':f.mode==='reward',onclick:()=>{flow=newFlow('reward');render();}},'Celebrate')),
+      (gate().discipline?null:h('p',{class:'note',id:'gatenote'},'“Make it right” activities are being reviewed by professionals and are not in the public release yet.')),h('div',{class:'card'},h('div',{class:'eyebrow'},'Grown-up step'),h('label',{for:'cat'},f.mode==='reward'?'What are we celebrating?':'What happened?'),sel,h('p',{class:'note',id:'guide'},ACTIVITIES[f.category][1])));
     if(f.mode==='discipline') w.append(h('details',{class:'card coral'},h('summary',{style:'font-weight:700;cursor:pointer'},'Check for a need first'),h('p',{},'If one of these fits, support the need. No activity required.'),h('ul',{},NEEDS.map(n=>h('li',{},n))),h('button',{type:'button',class:'wide',id:'needbtn',onclick:()=>{f.step='support';render();}},'It’s a need — support instead')));
     if(needsSafe) w.append(h('div',{class:'card coral'},h('h3',{},'Safety first'),h('p',{},'Stop the unsafe activity and check everyone. Attend to anyone hurt. Do not use games during danger.'),h('label',{class:'check'},h('input',{type:'checkbox',id:'safe',checked:f.safe,onchange:e=>{f.safe=e.target.checked;render();}}),h('span',{},'Everyone is safe and calm enough to talk.'))));
     w.append(h('div',{class:'card'},h('h3',{},'Preview the options'),h('p',{class:'note'},p.band==='2'&&f.mode==='discipline'?'For ages 2–3 the adult leads. No random choice.':'Untick any that do not fit today. Only approved options are shown to the child.'),
@@ -254,6 +281,7 @@ function viewGrown(){
   const w=h('div',{});
   if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Grown-ups'),unlockCard('Enter your PIN to open grown-up controls.')); return w; }
   const p=active(); w.append(h('h1',{},'Grown-ups'));
+  if(!state.settings.hideStart){ const st=[['Set a grown-up PIN',!!state.settings.pinHash],['Download a backup of your data',!!state.settings.lastBackup],['Optional: sign in to sync between devices',!!(window.Cloud&&Cloud.user&&Cloud.user())]]; w.append(h('div',{class:'card sage',id:'start'},h('h3',{},'Getting started'),h('ul',{class:'checklist'},st.map(([l,d])=>h('li',{},(d?'✓ ':'○ ')+l))),h('p',{class:'note'},h('a',{href:'help.html',target:'_blank',rel:'noopener'},'Help & safety guide'),' · ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy'),' · ',h('a',{href:'terms.html',target:'_blank',rel:'noopener'},'Terms (draft)')),h('button',{class:'small',type:'button',id:'hidestart',onclick:()=>{state.settings.hideStart=true;save();render();}},'Hide this'))); }
   if(state.settings.pinHash) w.append(h('button',{class:'small',type:'button',onclick:()=>{unlocked=false;render();}},'Lock now'));
   // profiles
   const n=h('input',{type:'text',id:'pname',maxlength:25,'aria-label':'Nickname'}), b=h('select',{id:'pband','aria-label':'Age band'},Object.entries(BANDS).map(([k,v])=>h('option',{value:k},'Ages '+v)));
@@ -267,11 +295,11 @@ function viewGrown(){
   w.append(h('div',{class:'card'},h('h3',{},'Custom activities for '+p.name),h('p',{class:'note'},'Short, related, safe repair or practice actions. They are screened and never replace support. '+Core.customCount(state)+' of '+Core.can(state,'customActivities')+' used.'),
     mineC.map(([k,i,m])=>h('div',{class:'entry row'},h('span',{class:'grow'},h('strong',{},m[0]),' · '+ACTIVITIES[k][0]),h('button',{class:'small rm',type:'button','aria-label':'Remove '+m[0],onclick:async()=>{ if(!await adultOK()) return; p.custom[k].splice(i,1); const off=p.disabled[k]; save(); render(); }},'Remove'))),
     h('label',{for:'ccat'},'Category'),csel,h('label',{for:'ctitle'},'Name'),ct,h('label',{for:'ctext'},'What should they do?'),cx,
-    h('button',{class:'wide',id:'addc',type:'button',onclick:()=>{ const v=Core.validateCustom(ct.value,cx.value); if(!v.ok){cm.textContent=v.error;return;} if(!Core.canAddCustom(state)){cm.textContent='Free plan limit reached ('+Core.can(state,'customActivities')+').';return;} const k=csel.value; if(Core.allOptions(p,p.band,k==='reward'?'reward':'discipline',k).length>=12){cm.textContent='Maximum 12 per category.';return;} (p.custom[k]??=[]).push([ct.value.trim(),cx.value.trim(),cx.value.trim()]); save(); render(); say('Activity added.'); }},'Add activity'),cm,h('p',{class:'note'},'Turn existing options on or off from the Reset tab, where you preview them.')));
+    h('button',{class:'wide',id:'addc',type:'button',disabled:!gate().custom,onclick:()=>{ const v=Core.validateCustom(ct.value,cx.value); if(!v.ok){cm.textContent=v.error;return;} if(!Core.canAddCustom(state)){cm.textContent='Free plan limit reached ('+Core.can(state,'customActivities')+').';return;} const k=csel.value; if(Core.allOptions(p,p.band,k==='reward'?'reward':'discipline',k).length>=12){cm.textContent='Maximum 12 per category.';return;} (p.custom[k]??=[]).push([ct.value.trim(),cx.value.trim(),cx.value.trim()]); save(); render(); say('Activity added.'); }},'Add activity'),cm,h('p',{class:'note'},'Turn existing options on or off from the Reset tab, where you preview them.')));
   // plan
   w.append(h('div',{class:'card sun'},h('h3',{},'Plans'),h('p',{class:'note'},'Free vs Premium boundaries. Premium unlocks through a Stripe test-mode subscription (signed-in parents) or the local preview below. No live billing.'),
     h('div',{class:'plan'},h('div',{},h('strong',{},'Free'),h('ul',{},h('li',{},'All calm tools & reset wheel'),h('li',{},'2 child profiles'),h('li',{},'3 custom activities'),h('li',{},'Export & delete data'))),h('div',{},h('strong',{},'Premium'),h('ul',{},h('li',{},'Up to 8 profiles'),h('li',{},'More custom activities'),h('li',{},'Family meeting planner'),h('li',{},'Future: more content')))),
-    h('label',{class:'check'},h('input',{type:'checkbox',id:'premium',checked:state.settings.tier==='premium',onchange:e=>{ state.settings.tier=e.target.checked?'premium':'free'; save(); render(); }}),h('span',{},'Preview Premium on this device (no payment)')),h('p',{class:'note',id:'plannote',role:'status'})));
+    h('label',{class:'check'},h('input',{type:'checkbox',id:'premium',checked:state.settings.tier==='premium',onchange:e=>{ state.settings.tier=e.target.checked?'premium':'free'; save(); render(); }}),h('span',{},'Preview Premium on this device (no payment)')),h('p',{class:'note',id:'plannote',role:'status'}),(()=>{ const pr=Cloud.pricing&&Cloud.pricing()||{}; return pr.monthly||pr.annual?h('p',{class:'note',id:'pricing'},'Test-mode pricing: '+[pr.monthly&&('monthly '+pr.monthly.label),pr.annual&&('annual '+pr.annual.label)].filter(Boolean).join(' · ')+(pr.trialDays?' · '+pr.trialDays+'-day free trial':'')+'. Cancel any time in Manage or cancel.'):null; })()));
   w.append(accountCard());
   // display & accessibility
   w.append(h('div',{class:'card'},h('h3',{},'Display & accessibility'),h('p',{class:'note'},'Saved on this device.'),
@@ -282,7 +310,8 @@ function viewGrown(){
   w.append(h('div',{class:'card'},h('h3',{},'Privacy & data'),h('p',{class:'note'},'On this device: nicknames, age bands, completed activities, optional notes. In the cloud only if you sign in and turn sync on (never notes). No ads, analytics or tracking. '),
     h('label',{for:'newpin'},state.settings.pinHash?'Change PIN (4–8 digits)':'Set a PIN (4–8 digits, optional)'),pin,h('div',{class:'row'},h('button',{class:'grow',id:'setpin',type:'button',onclick:async()=>{ if(!/^\d{4,8}$/.test(pin.value)){say('PIN must be 4 to 8 digits.');return;} state.settings.pinHash=await hashPin(pin.value); unlocked=true; save(); render(); say('PIN saved.'); }},'Save PIN'),state.settings.pinHash?h('button',{class:'grow',type:'button',onclick:async()=>{ if(!await ask('Remove PIN?','Anyone using this device will be able to open grown-up controls.',{confirm:'Remove',pin:true})) return; state.settings.pinHash=null; save(); render(); }},'Remove PIN'):null),
     h('p',{class:'note'},'The PIN is a local convenience, not real security. ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Read the privacy notice'),'.'),
-    h('button',{class:'wide',id:'export',type:'button',onclick:()=>{ const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify({...state,settings:{...state.settings,pinHash:null}},null,2)],{type:'application/json'})),download:'gimme-a-minute-export.json'}); document.body.append(a); a.click(); a.remove(); say('Export downloaded.'); }},'Export my data (JSON)'),
+    h('button',{class:'wide',id:'export',type:'button',onclick:()=>{ const a=h('a',{href:URL.createObjectURL(new Blob([JSON.stringify({...state,settings:{...state.settings,pinHash:null}},null,2)],{type:'application/json'})),download:'gimme-a-minute-export.json'}); document.body.append(a); a.click(); a.remove(); state.settings.lastBackup=Date.now(); persist(); say('Export downloaded.'); }},'Export my data (JSON)'),
+    h('label',{for:'restorefile'},'Restore from a backup file'),h('input',{type:'file',id:'restorefile',accept:'application/json,.json',onchange:restoreBackup}),h('p',{class:'note',id:'restoremsg',role:'status'},'Replaces the data on this device with the file. Your PIN, plan and sign-in stay as they are.'),
     h('button',{class:'wide',id:'clearh',type:'button',onclick:async()=>{ if(!await ask('Clear history?','Deletes all history and check-ins for every child on this device.',{confirm:'Clear',pin:true})) return; state.history=[]; state.checkins=[]; save(); render(); }},'Clear history'),
     h('button',{class:'wide',id:'clearparent',type:'button',onclick:async()=>{ if(!await ask('Clear parent corner data?','Deletes saved check-ins, journal entries, tasks, routines, meals, saved resources and any remembered ZIP from this device. Child profiles are not affected.',{confirm:'Clear',pin:true})) return; state.parent=Parent.emptyParent(); save(); say('Parent corner data cleared.'); }},'Clear parent corner data'),
     h('button',{class:'wide danger',id:'wipe',type:'button',onclick:async()=>{ if(!await ask('Delete everything?','Removes all profiles, history, rules and settings from this device and signs you out. Your cloud copy and account are not deleted; use Delete account for that. This cannot be undone.',{confirm:'Delete all',pin:true})) return; try{ await Cloud.signOut(); }catch(e){} try{localStorage.removeItem(KEY);}catch(e){} state=Core.emptyState(); flow=null; onb={step:0,kids:[]}; unlocked=false; tab='reset'; render(); }},'Delete all data')));
@@ -302,6 +331,7 @@ const extBadge=()=>h('span',{class:'badge ext'},Parent.EXTERNAL_LABEL);
 function saveResource(r){ const d=PD(); if(d.saved.some(x=>x.url===r.url)){ tt_.msg='Already in your saved resources.'; return; } if(d.saved.length>=100){ tt_.msg='You can save up to 100 resources.'; return; } d.saved.unshift({id:uid(),title:r.name||r.title,url:r.url,cat:r.cat||(tt_.cat&&r.cats&&r.cats.includes(tt_.cat)?tt_.cat:(r.cats?r.cats[0]:'family')),note:'',source:r.source||'directory',savedAt:new Date().toISOString()}); save(); tt_.msg='Saved to your resources.'; say('Saved.'); }
 function viewToo(){
   const w=h('div',{}); w.append(sceneEl('nook'));
+  if(!gate().parentModule){ w.append(h('h1',{},'Gimme a Minute, Too'),lockedCard('The parent corner')); return w; }
   if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Gimme a Minute, Too'),h('p',{class:'note'},'This corner is for parents and caregivers.'),unlockCard('Enter your PIN to open the parent corner.')); return w; }
   if(!state.settings.pinHash&&!parentOk){ w.append(h('h1',{},'Gimme a Minute, Too'),h('div',{class:'card sun'},h('h3',{},'Just for grown-ups'),h('p',{},'This corner is a support space for parents and caregivers. Please hand the device back to an adult.'),h('button',{class:'primary wide',id:'parentok',type:'button',onclick:()=>{ parentOk=true; render(); }},'I’m a parent or caregiver'),h('p',{class:'note'},'Tip: set a PIN in Grown-ups to keep this corner adult-only on a shared device. The PIN is a local convenience, not real security.'))); return w; }
   const back=()=>h('button',{class:'small ghost',type:'button',id:'toohome',onclick:()=>pgo('home')},'← Gimme a Minute, Too');
@@ -441,7 +471,7 @@ function tooSaved(){
 let cloudOn=false, syncTimer=null, cmsg='', cbusy=false;
 const subLabel=()=>Core.isPremium(state)&&state.sub&&state.sub.status?('Premium · '+state.sub.status+(state.sub.cancel_at_period_end?' (ends '+new Date(state.sub.current_period_end).toLocaleDateString()+')':'')):(state.settings.tier==='premium'?'Premium preview on this device':'Free');
 async function cloudInit(){
-  cloudOn=await Cloud.init();
+  const g0=JSON.stringify(gate()); cloudOn=await Cloud.init(); if(JSON.stringify(gate())!==g0&&!flowBusy()) render();
   if(cloudOn&&Cloud.user()){ await refreshSub(); if(state.sync.enabled) syncNow(); }
   if(/[?&]billing=success/.test(location.search)){ history.replaceState(null,'',location.pathname); await refreshSub(); cmsg='Thanks! Your test-mode subscription is being activated.'; }
   if(tab==='grown'&&!flowBusy()) render();
@@ -496,7 +526,7 @@ function accountCard(){
   c.append(h('hr'),h('h3',{},'Subscription: '+subLabel()));
   if(!Cloud.billing()) c.append(h('p',{class:'note'},'Subscriptions are not enabled in this build.'));
   else c.append(h('p',{class:'note'},'Stripe TEST mode only. No real payments are taken; use Stripe’s test card 4242 4242 4242 4242.'),h('div',{class:'row'},
-    h('button',{class:'grow sun',id:'upgrade',type:'button',onclick:async()=>go2(Cloud.checkout)},'Upgrade (test mode)'),h('button',{class:'grow',id:'manage',type:'button',onclick:async()=>go2(Cloud.portal)},'Manage or cancel')));
+    h('button',{class:'grow sun',id:'upgrade',type:'button',onclick:async()=>go2(()=>Cloud.checkout('monthly'))},'Upgrade (test mode)'),(((Cloud.pricing()||{}).annual)?h('button',{class:'grow sun',id:'upgrade-annual',type:'button',onclick:async()=>go2(()=>Cloud.checkout('annual'))},'Annual plan (test mode)'):null),h('button',{class:'grow',id:'manage',type:'button',onclick:async()=>go2(Cloud.portal)},'Manage or cancel')));
   c.append(h('hr'),h('div',{class:'row'},h('button',{class:'grow',id:'signout',type:'button',onclick:async()=>{ await Cloud.signOut(); state.sub=null; persist(); cmsg='Signed out.'; render(); }},'Sign out'),
     h('button',{class:'grow danger',id:'delacct',type:'button',onclick:async()=>{ if(!await ask('Delete your account?','This permanently deletes your parent account, any cloud copy and your subscription record. Data on this device is kept unless you also delete it below.',{confirm:'Delete account',pin:true})) return; try{ await Cloud.deleteAccount(); state.sub=null; state.sync={enabled:false,lastRemoteAt:null,lastSyncAt:null}; persist(); cmsg='Account and cloud data deleted.'; }catch(e){ cmsg='Could not delete account: '+e.message; } render(); }},'Delete account')));
   return c;

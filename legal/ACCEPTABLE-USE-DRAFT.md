@@ -1,0 +1,2 @@
+# Acceptable Use — DRAFT for counsel (not approved)
+You may not: use the service to harm or humiliate a child; use activities as punishment involving pain, isolation, deprivation or fear; enter another person's personal information without permission; attempt to breach security, scrape or overload the service; resell or misrepresent the service; use it where prohibited by law; present it as medical or therapeutic treatment. We may remove content or suspend accounts for violations. If a child may be in danger, contact local emergency services; see the in-app Help page.
