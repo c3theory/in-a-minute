@@ -360,7 +360,7 @@ function unlockCard(msg){
 
 function viewGrown(){
   const w=h('div',{}), too=h('button',{class:'seccard',type:'button',id:'go-too',onclick:()=>go('too')},h('strong',{},'Gimme a Minute, Too'),h('span',{},'A support corner just for you, the grown-up.'));
-  if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Grown-ups’ Room'),unlockCard('Enter your PIN to open grown-up controls.')); return w; }
+  if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Grown-ups’ Room'),unlockCard('Enter your PIN to open grown-up controls.'),too); return w; }
   const p=active(); w.append(h('h1',{},'Grown-ups’ Room'),too);
   if(!state.settings.hideStart){ const st=[['Set a grown-up PIN',!!state.settings.pinHash],['Download a backup of your data',!!state.settings.lastBackup],['Optional: sign in to sync between devices',!!(window.Cloud&&Cloud.user&&Cloud.user())]]; w.append(h('div',{class:'card sage',id:'start'},h('h3',{},'Getting started'),h('ul',{class:'checklist'},st.map(([l,d])=>h('li',{},(d?'✓ ':'○ ')+l))),h('p',{class:'note'},h('a',{href:'help.html',target:'_blank',rel:'noopener'},'Help & safety guide'),' · ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy'),' · ',h('a',{href:'terms.html',target:'_blank',rel:'noopener'},'Terms (draft)')),h('button',{class:'small',type:'button',id:'hidestart',onclick:()=>{state.settings.hideStart=true;save();render();}},'Hide this'))); }
   if(state.settings.pinHash) w.append(h('button',{class:'small',type:'button',onclick:()=>{unlocked=false;render();}},'Lock now'));
