@@ -18,14 +18,25 @@
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<filter id="wob" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency=".022" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter>
+<filter id="fuzz" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 -.35"/></filter>
+<pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="3" fill="#fff" opacity=".4"/><circle cx="19" cy="19" r="3" fill="#fff" opacity=".4"/></pattern>
+<pattern id="stripes" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="14" height="30" fill="#000" opacity=".07"/></pattern>
+<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="8" stroke="#000" stroke-width="1.4" opacity=".28"/></pattern>
+</defs></svg>
 <div id="app">
   <header class="top" id="top" hidden>
     <div class="brand"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F3CB68"/><path d="M24 24V7a17 17 0 0 1 14.7 8.5z" fill="#E9A99D"/><circle cx="24" cy="24" r="21" fill="none" stroke="#4A3426" stroke-width="3"/><circle cx="24" cy="24" r="3.2" fill="#4A3426"/></svg><span class="wordmark">Gimme a Minute</span></div>
-    <div id="who"></div>
+    <div class="topr"><button type="button" class="small" id="places" aria-haspopup="dialog">Places</button><div id="who"></div></div>
   </header>
   <div id="storeWarn" class="warn" role="status" hidden>Your browser is blocking local storage, so progress will not be saved after you close this page.</div>
-  <main id="view" tabindex="-1"></main>
-  <nav class="tabs" id="tabs" aria-label="Main" hidden></nav>
+  <div id="world">
+    <div id="stage" hidden><div id="art" aria-hidden="true"></div><div id="hots"></div><div id="feel" role="group" aria-label="How are you today? Pick a face or a word"></div><div id="toast" role="status"></div></div>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Rooms" hidden></nav>
 </div>
 <div id="live" class="sr" aria-live="polite" role="status"></div>
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
@@ -35,6 +46,7 @@
 <script src="src/core.js"></script>
 <script src="src/cloud.js"></script>
 <script src="src/art.js"></script>
+<script src="src/world.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

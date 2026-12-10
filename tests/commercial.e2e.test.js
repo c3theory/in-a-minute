@@ -8,9 +8,9 @@ test('public-release gate hides unreviewed features but keeps safe ones',async()
   assert.equal(await pg.getByRole('button',{name:'Make it right'}).isDisabled(),true);
   assert.equal(await pg.evaluate(()=>__gam.state.profiles.length),2,'data untouched');
   await pg.getByRole('button',{name:'Celebrate'}).click();await pg.locator('#approve').click();await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();assert.equal(await pg.locator('canvas#wheel').count(),1,'celebrate still works');
-  await pg.getByRole('button',{name:'For me',exact:true}).click();await pg.waitForSelector('#gatecard');assert.equal(await pg.locator('#sec-reset').count(),0);
+  await (async()=>{await pg.click('#go-grown');await pg.click('#go-too')})();await pg.waitForSelector('#gatecard');assert.equal(await pg.locator('#sec-reset').count(),0);
   for(const t of ['Calm','Together']){await pg.getByRole('button',{name:t,exact:true}).click();assert.ok((await pg.locator('main').innerText()).length>50)}
-  await pg.getByRole('button',{name:'Grown-ups',exact:true}).click();assert.equal(await pg.locator('#addc').isDisabled(),true);
+  await pg.click('#go-grown');assert.equal(await pg.locator('#addc').isDisabled(),true);
   assert.deepEqual(await H.axe(pg,'gated'),[]);assert.deepEqual(pg.errs,[]);
 });
 test('private beta (no flag) keeps everything available',async()=>{
@@ -18,7 +18,7 @@ test('private beta (no flag) keeps everything available',async()=>{
   await H.too(pg);assert.equal(await pg.locator('#gatecard').count(),0);
 });
 test('pricing from config is shown in Plans; no price ids reach the page',async()=>{
-  const pg=await H.mk(priced);await H.onboard(priced,pg);await pg.getByRole('button',{name:'Grown-ups',exact:true}).click();await pg.waitForSelector('#pricing');
+  const pg=await H.mk(priced);await H.onboard(priced,pg);await pg.click('#go-grown');await pg.waitForSelector('#pricing');
   const t=await pg.locator('#pricing').innerText();assert.match(t,/\$4\/mo/);assert.match(t,/\$40\/yr/);assert.match(t,/7-day free trial/);assert.match(t,/Cancel any time/);
   assert.ok(!(await pg.content()).includes('price_'));
 });
@@ -34,11 +34,11 @@ test('error recovery screen: shown on app error, offers reload/backup, keeps dat
 });
 test('render failure shows recovery instead of a blank page',async()=>{
   const pg=await H.mk(open);await H.onboard(open,pg);await pg.evaluate(()=>{Element.prototype.replaceChildren=function(){throw new Error('render boom')}});
-  await pg.getByRole('button',{name:'Calm',exact:true}).click();await pg.waitForSelector('#crash');assert.match(await pg.locator('#crash').innerText(),/Something went wrong/);
+  await pg.click('#go-calm');await pg.waitForSelector('#crash');assert.match(await pg.locator('#crash').innerText(),/Something went wrong/);
 });
 test('backup export → damage → restore round trip; bad files rejected; PIN and plan kept',async()=>{
   const pg=await H.mk(open,{acceptDownloads:true});await H.onboard(open,pg,{pin:'4321'});
-  await pg.getByRole('button',{name:'Grown-ups',exact:true}).click();await pg.fill('#unlockpin,#pin,input[type=password]','4321').catch(()=>{});
+  await pg.click('#go-grown');await pg.fill('#unlockpin,#pin,input[type=password]','4321').catch(()=>{});
   const unlock=pg.getByRole('button',{name:/Unlock|Open/});if(await unlock.count())await unlock.first().click();
   await pg.waitForSelector('#export');const [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#export')]);const file=await dl.path();
   assert.ok((await H.state(pg)).settings.lastBackup>0,'backup time recorded');const orig=JSON.parse(fs.readFileSync(file,'utf8'));assert.equal(orig.settings.pinHash,null,'PIN hash never exported');
@@ -51,9 +51,9 @@ test('backup export → damage → restore round trip; bad files rejected; PIN a
   assert.deepEqual(pg.errs,[]);
 });
 test('getting-started card reflects progress and can be hidden',async()=>{
-  const pg=await H.mk(open);await H.onboard(open,pg);await pg.getByRole('button',{name:'Grown-ups',exact:true}).click();
+  const pg=await H.mk(open);await H.onboard(open,pg);await pg.click('#go-grown');
   const t=await pg.locator('#start').innerText();assert.match(t,/○ Set a grown-up PIN/);assert.match(t,/Help & safety guide/);
-  await pg.click('#hidestart');assert.equal(await pg.locator('#start').count(),0);await pg.reload();await pg.getByRole('button',{name:'Grown-ups',exact:true}).click();assert.equal(await pg.locator('#start').count(),0);
+  await pg.click('#hidestart');assert.equal(await pg.locator('#start').count(),0);await pg.reload();await pg.click('#go-grown');assert.equal(await pg.locator('#start').count(),0);
 });
 test('help and terms pages: load, safety guidance present, accessible, cached offline',async()=>{
   const ctx=await open.browser.newContext();const pg=await ctx.newPage();pg.errs=[];pg.on('pageerror',e=>pg.errs.push(e.message));

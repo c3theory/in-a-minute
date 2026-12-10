@@ -21,11 +21,11 @@ for(const [w,h] of [[390,800],[1024,768]]) test('axe: every screen at '+w+'px ha
   await pg.click('#done');await scan(pg,'reflect');await pg.click('[aria-label="How do you feel?"] button >> nth=1');await pg.getByRole('button',{name:'Ask for help'}).click();await scan(pg,'reflect selected');
   await pg.click('#toRepair');await pg.getByRole('button',{name:'Not ready yet — that’s okay'}).click();await scan(pg,'repair');
   await pg.click('#finish');await pg.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();await scan(pg,'done');
-  await pg.getByRole('button',{name:'Calm'}).click();await scan(pg,'calm');await pg.getByRole('button',{name:'Bubble breath'}).click();await pg.click('#breathGo');await scan(pg,'breathing');
-  await pg.getByRole('button',{name:'Calm',exact:true}).click();await pg.getByRole('button',{name:'5-4-3-2-1 look-around'}).click();await scan(pg,'steps');await pg.getByRole('button',{name:'Mad'}).click();await scan(pg,'checkin');
-  await pg.getByRole('button',{name:'Together'}).click();await scan(pg,'together');
-  await pg.getByRole('button',{name:'Grown-ups'}).click();await scan(pg,'grown-ups');await pg.check('#premium');await scan(pg,'grown-ups premium');
-  await pg.getByRole('button',{name:'Together'}).click();await scan(pg,'together premium');
+  await pg.click('#go-calm');await scan(pg,'calm');await pg.getByRole('button',{name:'Bubble breath'}).click();await pg.click('#breathGo');await scan(pg,'breathing');
+  await pg.click('#go-calm');await pg.getByRole('button',{name:'5-4-3-2-1 look-around'}).click();await scan(pg,'steps');await pg.getByRole('button',{name:'Mad'}).click();await scan(pg,'checkin');
+  await (async()=>{await pg.click('#go-home');await pg.click('#obj-together')})();await scan(pg,'together');
+  await pg.click('#go-grown');await scan(pg,'grown-ups');await pg.check('#premium');await scan(pg,'grown-ups premium');
+  await (async()=>{await pg.click('#go-home');await pg.click('#obj-together')})();await scan(pg,'together premium');
   await pg.getByRole('button',{name:/Switch child/}).click();await scan(pg,'switch dialog');
   await pg.goto(base+'privacy.html');await scan(pg,'privacy');await ctx.close();
 });

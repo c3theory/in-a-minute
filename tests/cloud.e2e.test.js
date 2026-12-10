@@ -26,15 +26,15 @@ function backend(opts={}){ const db={snap:null,sub:opts.sub||null,deleted:false,
       return json(r,{},404); }); }
   return {db,install}; }
 async function mk(b,opts={}){const ctx=await browser.newContext({viewport:{width:390,height:800},...opts});await b.install(ctx);const pg=await ctx.newPage();pg.errs=[];pg.on('pageerror',e=>pg.errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/status of 40[04]/.test(m.text()))pg.errs.push(m.text())});return pg}
-async function onboard(pg,kids=[['Sunny','6']]){await pg.goto(base);await pg.getByRole('button',{name:'Let’s set up'}).click();await pg.getByRole('button',{name:'Next'}).click();for(const [n,bd] of kids){await pg.fill('#onbn',n);await pg.selectOption('#onbb',bd);await pg.getByRole('button',{name:'Add child'}).click()}await pg.getByRole('button',{name:'Next'}).click();await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await pg.getByRole('button',{name:'Start'}).click();await pg.waitForSelector('#cat')}
-const signin=async(pg,pw='longpassword')=>{await pg.getByRole('button',{name:'Grown-ups'}).click();await pg.fill('#acct-email','p@example.com');await pg.fill('#acct-pw',pw);await pg.click('#signin')};
+async function onboard(pg,kids=[['Sunny','6']]){await pg.goto(base);await pg.getByRole('button',{name:'Let’s set up'}).click();await pg.getByRole('button',{name:'Next'}).click();for(const [n,bd] of kids){await pg.fill('#onbn',n);await pg.selectOption('#onbb',bd);await pg.getByRole('button',{name:'Add child'}).click()}await pg.getByRole('button',{name:'Next'}).click();await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await pg.getByRole('button',{name:'Start'}).click();await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat')}
+const signin=async(pg,pw='longpassword')=>{await pg.click('#go-grown');await pg.fill('#acct-email','p@example.com');await pg.fill('#acct-pw',pw);await pg.click('#signin')};
 const syncOn=async pg=>{await pg.waitForSelector('#syncon');await pg.check('#sync-ok');await pg.click('#syncon');await pg.waitForFunction(()=>__gam.state.sync.lastSyncAt)};
 test('no cloud traffic before the parent opts in',async()=>{
   const b=backend();const pg=await mk(b);await onboard(pg);await pg.waitForTimeout(500);assert.deepEqual(b.db.hits,[]);
-  await pg.getByRole('button',{name:'Grown-ups'}).click();assert.equal(await pg.locator('#acct-email').count(),1);assert.deepEqual(b.db.hits,[]);assert.deepEqual(pg.errs,[]);
+  await pg.click('#go-grown');assert.equal(await pg.locator('#acct-email').count(),1);assert.deepEqual(b.db.hits,[]);assert.deepEqual(pg.errs,[]);
 });
 test('sign-up needs guardian confirmation and password length; wrong password rejected',async()=>{
-  const b=backend();const pg=await mk(b);await onboard(pg);await pg.getByRole('button',{name:'Grown-ups'}).click();
+  const b=backend();const pg=await mk(b);await onboard(pg);await pg.click('#go-grown');
   await pg.fill('#acct-email','new@example.com');await pg.fill('#acct-pw','short');await pg.click('#signup');assert.match(await pg.textContent('#cloudmsg'),/at least 8/);
   await pg.fill('#acct-pw','longpassword');await pg.click('#signup');assert.match(await pg.textContent('#cloudmsg'),/guardian/);
   await pg.check('#acct-ok');await pg.click('#signup');await pg.waitForFunction(()=>/confirm your account/.test(document.getElementById('cloudmsg').textContent));
@@ -58,7 +58,7 @@ test('consent-gated sync uploads minimal payload (no notes/PIN); a fresh second 
 test('offline edits stay local without errors; sync resumes when back online',async()=>{
   const b=backend();const pg=await mk(b);await onboard(pg);await signin(pg);await syncOn(pg);
   const first=b.db.snap.updated_at;await pg.context().setOffline(true);
-  await pg.getByRole('button',{name:'Together'}).click();await pg.fill('#newrule','Be kind');await pg.click('#addrule');await pg.waitForTimeout(2600);
+  await (async()=>{await pg.click('#go-home');await pg.click('#obj-together')})();await pg.fill('#newrule','Be kind');await pg.click('#addrule');await pg.waitForTimeout(2600);
   assert.ok((await pg.evaluate(()=>__gam.state.rules)).includes('Be kind'));assert.equal(b.db.snap.updated_at,first);
   await pg.context().setOffline(false);await pg.evaluate(()=>dispatchEvent(new Event('online')));await pg.waitForTimeout(3200);
   assert.ok(b.db.snap.data.rules.includes('Be kind'));
@@ -87,7 +87,7 @@ test('delete cloud copy removes the remote snapshot',async()=>{
 test('axe: account card signed-out, signed-in (sync off/on, billing) has no WCAG A/AA violations',async()=>{
   const AXE=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
   const scan=async l=>{await pg.waitForTimeout(500);await pg.evaluate(AXE);const r=await pg.evaluate(()=>axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}}));assert.deepEqual(r.violations.map(v=>v.id+': '+v.nodes.slice(0,2).map(n=>n.target.join(' ')+' '+n.any[0].message).join('|')),[],l)};
-  const b=backend();const pg=await mk(b);await onboard(pg);await pg.getByRole('button',{name:'Grown-ups'}).click();await scan('signed out');
+  const b=backend();const pg=await mk(b);await onboard(pg);await pg.click('#go-grown');await scan('signed out');
   await pg.fill('#acct-email','p@example.com');await pg.fill('#acct-pw','longpassword');await pg.click('#signin');await pg.waitForSelector('#syncon');await scan('signed in, sync off');
   await pg.check('#sync-ok');await pg.click('#syncon');await pg.waitForFunction(()=>__gam.state.sync.lastSyncAt);await pg.waitForSelector('#syncnow');await scan('signed in, sync on');
 });

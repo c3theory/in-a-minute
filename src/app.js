@@ -4,7 +4,7 @@
 (function(){ const clean=a=>a.flat(9).filter(x=>x!=null&&x!==false); ['append','prepend','replaceChildren'].forEach(k=>{ const o=Element.prototype[k]; Element.prototype[k]=function(...a){ return o.apply(this,clean(a)); }; }); })();
 const $=id=>document.getElementById(id);
 const KEY='gimmeaminute-v1';
-let memOnly=false, state, tab='reset', unlocked=false, flow=null, calm={}, onb={step:0,kids:[]};
+let memOnly=false, state, tab='home', unlocked=false, flow=null, calm={}, onb={step:0,kids:[]};
 
 // ---------- storage ----------
 function load(){ try{ let r=localStorage.getItem(KEY); if(!r){ r=localStorage.getItem('inaminute-v1'); if(r){ localStorage.setItem(KEY,r); localStorage.removeItem('inaminute-v1'); } } return Core.migrate(r?JSON.parse(r):null);}catch(e){ memOnly=true; return Core.emptyState(); } }
@@ -62,28 +62,72 @@ function ask(title,body,{confirm='OK',cancel='Cancel',pin=false,input=null}={}){
 async function adultOK(msg){ if(!state.settings.pinHash||unlocked) return true; return ask('Grown-up check',msg||'Enter your PIN to continue.',{pin:true,confirm:'Continue'}); }
 
 // ---------- shell ----------
-const ICON={reset:'<circle cx="12" cy="12" r="9"/><path d="M12 12V6M12 12l4 2"/>',calm:'<path d="M12 21c-5-3-8-6-8-10a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 11c0 4-3 7-8 10z"/>',together:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M2.5 20c.5-4 3-6 5.5-6s5 2 5.5 6M14 14.5c3-.6 6 .8 7 5"/>',too:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',grown:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
-const TABS=[['reset','Reset'],['calm','Calm'],['together','Together'],['too','For me'],['grown','Grown-ups']];
+const ICON={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',reset:'<circle cx="12" cy="12" r="9"/><path d="M12 12V6M12 12l4 2"/>',nook:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',calm:'<path d="M12 21V9"/><path d="M12 13c-5 0-7-3-7-7 5 0 7 3 7 7z"/><path d="M12 16c4 0 6-2.5 6-6-4 0-6 2.5-6 6z"/>',make:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',grown:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'};
+// Rooms in the dock. `too` and `together` are reached from the Grown-ups' Room and the Gathering Room table.
+const TABS=[['home','Gathering','Gathering Room'],['reset','Activity','Activity Room'],['nook','Nook','Reflection Nook'],['calm','Garden','Quiet Garden'],['make','Making','Making Room'],['grown','Grown-ups','Grown-ups’ Room']];
+const PLACES=[['home','Gathering Room','Check in and choose a door.'],['reset','Activity Room','The wheel, missions and celebrations.'],['nook','Reflection Nook','Think it over, with feelings and questions.'],['calm','Quiet Garden','Breathe, take a minute, calm tools.'],['make','Making Room','Ideas for making things right.'],['grown','Grown-ups’ Room','Controls, privacy and your own corner.'],['together','Together','Family table: rules, meeting and progress.'],['needs','I need something','The needs-first basket.']];
+const ROOM_OF={home:'gathering',reset:'reset',nook:'nook',calm:'calm',make:'make',grown:'grown',together:'together',too:'too'};
+const DOCK_OF=t=>t==='together'?'home':t==='too'?'grown':t;
+let homeSheet=null, stageKey='';
 function shell(){
   const on=state.onboarded&&state.profiles.length; $('top').hidden=!on; $('tabs').hidden=!on;
   if(!on) return;
   const p=active();
-  $('who').replaceChildren(h('button',{class:'small who',type:'button','aria-label':p.name+' · '+BANDS[p.band]+'. Switch child',onclick:switchChild},h('span',{class:'avatar','aria-hidden':'true','data-l':(p.name||'?')[0].toUpperCase()}),p.name+' · '+BANDS[p.band]));
-  $('tabs').replaceChildren(...TABS.map(([k,l])=>h('button',{type:'button','aria-current':tab===k?'page':null,onclick:()=>go(k)},h('span',{html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[k]+'</svg>'}),l)));
+  $('who').replaceChildren(h('button',{class:'small who',type:'button','aria-label':p.name+' · '+BANDS[p.band]+'. Switch child',onclick:switchChild},h('span',{class:'avatar','aria-hidden':'true','data-l':(p.name||'?')[0].toUpperCase()}),h('span',{class:'wn'},p.name+' · '+BANDS[p.band])));
+  const cur=DOCK_OF(tab);
+  $('tabs').replaceChildren(...TABS.map(([k,l,full])=>h('button',{type:'button',id:'go-'+k,'aria-label':full,'aria-current':cur===k&&!homeSheet?'page':(cur===k?'true':null),onclick:()=>go(k)},h('span',{html:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[k]+'</svg>'}),h('span',{class:'dl'},l))));
 }
 async function switchChild(){
   if(flow&&flow.step!=='setup'&&flow.step!=='done') { say('Finish or cancel the current reset first.'); return; }
   const d=$('dlg'); const list=h('div',{class:'chips'},state.profiles.map(p=>h('button',{class:'chip',type:'button','aria-pressed':p.id===state.activeId,onclick:()=>{ state.activeId=p.id; save(); flow=null; d.close(); render(); say('Now playing: '+p.name); }},p.name+' · '+BANDS[p.band])));
   d.replaceChildren(h('h2',{id:'dlgTitle'},'Who is playing?'),list,h('button',{type:'button',class:'wide',onclick:()=>d.close()},'Close')); d.showModal(); d.oncancel=null;
 }
-function go(t){ stopBreath(); tab=t; render(); $('view').focus({preventScroll:true}); window.scrollTo(0,0); }
-function applyLook(){ const b=document.body, on=state.onboarded&&state.profiles.length, p=on&&active(); b.dataset.age=p?({'2':'young','4':'young','6':'mid','9':'mid','13':'teen','16':'teen'})[p.band]||'mid':'young'; b.dataset.area=on&&tab==='too'?'nook':''; b.dataset.motion=reduced()?'reduce':''; b.dataset.text=state.settings.textSize==='large'?'large':''; }
+function places(){
+  const d=$('dlg');
+  d.replaceChildren(h('h2',{id:'dlgTitle'},'Places'),h('p',{class:'note'},'Every room, in a list.'),h('div',{class:'secgrid placelist'},PLACES.map(([k,t,s])=>h('button',{class:'seccard',type:'button',id:'place-'+k,onclick:()=>{ d.close(); enter(k); }},h('strong',{},t),h('span',{},s)))),h('button',{type:'button',class:'wide',onclick:()=>d.close()},'Close'));
+  d.oncancel=null; d.showModal();
+}
+function enter(k){ if(k==='needs'){ stopBreath(); tab='home'; homeSheet='needs'; render(); focusView(); } else go(k); }
+function focusView(){ const v=$('view'), t=v.hidden?$('homeh'):v; if(t) t.focus({preventScroll:true}); }
+function go(t){ stopBreath(); tab=t; homeSheet=null; $('toast').replaceChildren(); render(); const v=$('view'); v.scrollTop=0; focusView(); window.scrollTo(0,0); }
+function applyLook(){ const b=document.body, on=state.onboarded&&state.profiles.length, p=on&&active(); b.dataset.age=p?({'2':'young','4':'young','6':'mid','9':'mid','13':'teen','16':'teen'})[p.band]||'mid':'young'; b.dataset.on=on?'1':''; b.dataset.room=on?(ROOM_OF[tab]||''):''; b.dataset.area=on&&(tab==='too'||tab==='nook')?'nook':''; b.dataset.motion=reduced()?'reduce':''; b.dataset.text=state.settings.textSize==='large'?'large':''; }
 function render(){ try{ renderInner(); }catch(e){ crash(e); } }
 function renderInner(){
-  shell(); applyLook(); const v=$('view'); let c;
-  if(!state.onboarded||!state.profiles.length) c=viewOnboarding();
-  else c=({reset:viewReset,calm:viewCalm,together:viewTogether,too:viewToo,grown:viewGrown})[tab]();
+  const on=state.onboarded&&state.profiles.length;
+  if(on&&flow){ if(tab==='reset'&&flow.step==='reflect') tab='nook'; else if(tab==='reset'&&flow.step==='repair') tab='make'; }
+  shell(); applyLook(); drawStage(); const v=$('view'); let c;
+  if(!on) c=viewOnboarding();
+  else c=({home:viewHome,reset:viewReset,nook:viewNook,calm:viewCalm,make:viewMake,together:viewTogether,too:viewToo,grown:viewGrown})[tab]();
+  v.hidden=!!on&&tab==='home'&&!homeSheet;
   c.classList.add('view-in'); v.replaceChildren(c);
+}
+// ---------- the world: procedural art + real <button> hotspots (art can be swapped through World.register without touching this code) ----------
+const FACEFILL={happy:'#F6C945',calm:'#A6D3B8',sad:'#9FB4E6',mad:'#F09A86',worried:'#BDB3E3',tired:'#D8C9AB',silly:'#F7B7A3',unsure:'#D6D3C8'};
+const faceSvg=x=>h('span',{class:'face','aria-hidden':'true',html:World.face(x.id,FACEFILL[x.id]||'#eee','#4A3426')});
+const FEEL_MSG={mad:'Mad is a real feeling. Try squeezing and melting.',sad:'Sad needs kindness. Maybe a hug or comfort spot.',worried:'Worries get smaller when we share them.',tired:'A tired body needs rest, not trouble.'};
+function checkin(x){ const p=active(); state.checkins.unshift({pid:p.id,at:new Date().toISOString(),feeling:x.id}); state.checkins=state.checkins.slice(0,300); save(); say('Feeling '+x.label+' noted.'); }
+const feelReply=x=>'It’s okay to feel '+x.label.toLowerCase()+'. '+(FEEL_MSG[x.id]||'Thanks for telling us.');
+function drawStage(){
+  const st=$('stage'), on=state.onboarded&&state.profiles.length; st.hidden=!on; if(!on) return;
+  const wd=$('world'), cw=wd.clientWidth, ch=wd.clientHeight; if(!cw||!ch) return;
+  const g=document.body.dataset.age, age=g==='mid'?'older':g, orient=cw/ch>=1.15?'landscape':'portrait', room=ROOM_OF[tab]||'gathering', home=room==='gathering';
+  const sc=World.get(room,age,orient), pal=World.PAL[age], key=[room,age,orient,cw,ch].join('|');
+  if(key===stageKey) return;
+  const roomKey=[room,age,orient].join('|'), newRoom=!stageKey||stageKey.split('|').slice(0,3).join('|')!==roomKey; stageKey=key;
+  const hy=Math.round((sc.hy||.7)*100); st.style.background=home?'linear-gradient('+pal.wall+' '+hy+'%,'+pal.floor+' '+hy+'%)':pal.wall;
+  $('art').innerHTML='<svg viewBox="0 0 '+sc.w+' '+sc.h+'" preserveAspectRatio="xMidYMid '+(home?'meet':'slice')+'" width="100%" height="100%" focusable="false">'+sc.svg+'</svg>';
+  const s=home?Math.min(cw/sc.w,ch/sc.h):Math.max(cw/sc.w,ch/sc.h), ox=(cw-sc.w*s)/2, oy=(ch-sc.h*s)/2, hs=$('hots');
+  const px=(x,y,w,hh)=>'left:'+(ox+x*s).toFixed(1)+'px;top:'+(oy+y*s).toFixed(1)+'px;width:'+(w*s).toFixed(1)+'px;height:'+(hh*s).toFixed(1)+'px';
+  const hots=(home?sc.hot:[]).map(o=>h('button',{type:'button',class:'hot',id:o.id,'data-go':o.go,'aria-label':o.label,style:px(o.x,o.y,o.w,o.h),onclick:()=>enter(o.go)}));
+  hs.replaceChildren(h('h1',{class:'sr',id:'homeh',tabindex:'-1'},home?'Gathering Room':''),home?h('p',{class:'sr'},'Pick a door to visit a room, or tell us how you feel.'):null,hots);
+  const fe=$('feel'); fe.hidden=!(home&&sc.feel);
+  if(home&&sc.feel){
+    const f=sc.feel, cols=f.w/f.h>5?8:4, rows=8/cols; let fw=f.w*s, fh=f.h*s; const mw=cols*58, mh=rows*45; const nw=Math.max(fw,mw), nh=Math.max(fh,mh);
+    fe.style.cssText='left:'+(ox+f.x*s-(nw-fw)/2).toFixed(1)+'px;top:'+(oy+f.y*s-(nh-fh)/2).toFixed(1)+'px;width:'+nw.toFixed(1)+'px;height:'+nh.toFixed(1)+'px;grid-template-columns:repeat('+cols+',1fr)';
+    fe.replaceChildren(...FEELINGS.map(x=>h('button',{type:'button',class:'fb',id:'fb-'+x.id,'data-f':x.id,'aria-pressed':'false',onclick:e=>{ checkin(x); fe.querySelectorAll('.fb').forEach(b=>b.setAttribute('aria-pressed',String(b===e.currentTarget)));
+      const t=$('toast'); t.replaceChildren(h('div',{class:'bubble pop'},h('p',{},feelReply(x)),['mad','sad','worried','tired'].includes(x.id)?h('button',{type:'button',class:'small',id:'toGarden',onclick:()=>go('calm')},'Visit the Quiet Garden'):null)); }},faceSvg(x),h('span',{class:'fl'},x.label))));
+  } else fe.replaceChildren();
+  if(newRoom){ st.classList.remove('enter'); void st.offsetWidth; st.classList.add('enter'); }
 }
 
 // ---------- onboarding ----------
@@ -112,8 +156,44 @@ function viewOnboarding(){
     W.append(dots,h('h2',{},'Grown-up settings'),h('p',{class:'note'},'Everything stays on this device. No account, no ads, no tracking.'),h('label',{for:'onbp'},'Optional PIN (4–8 digits)'),pin,h('p',{class:'note'},'The PIN is a local convenience to keep little hands out of grown-up controls. It is not real security.'),h('label',{class:'check',for:'onbc'},ck,h('span',{},'I am a parent or guardian and will supervise. I understand this app is not a substitute for professional advice.')),nx,back());
   }
   if(s===4) W.append(dots,h('div',{class:'stars'},h('span',{},'✦'),h('span',{},'✦'),h('span',{},'✦')),h('h2',{style:'text-align:center'},'You’re all set!'),h('p',{style:'text-align:center'},onb.kids.map(k=>k.name).join(' & ')+' can start whenever you’re ready.'),h('p',{class:'note',style:'text-align:center'},'Tip: add this app to your home screen from your browser menu to use it offline.'),
-    next('Start',()=>{ state.profiles=onb.kids.map(k=>({id:uid(),name:k.name,band:k.band,disabled:{},custom:{}})); state.activeId=state.profiles[0].id; state.settings.pinHash=onb.pin||null; state.onboarded=true; save(); tab='reset'; render(); }),back());
+    next('Start',()=>{ state.profiles=onb.kids.map(k=>({id:uid(),name:k.name,band:k.band,disabled:{},custom:{}})); state.activeId=state.profiles[0].id; state.settings.pinHash=onb.pin||null; state.onboarded=true; save(); tab='home'; render(); }),back());
   return W;
+}
+
+// ---------- GATHERING ROOM (hub), REFLECTION NOOK, MAKING ROOM ----------
+const NEED_HELP={'Hungry or thirsty':'Offer water or a snack first. Everything else can wait.','Tired or overwhelmed':'Dim the lights, slow down, and offer rest or a cozy spot.','Too loud / too busy':'Move somewhere quieter together. Fewer sounds, fewer people.','Needs a hug or closeness':'Offer a hug or sit close. Connection first.','Needs help — it was too hard':'Name it: “That was hard.” Then help, or make the job smaller.','Something hurts':'Check the body. Comfort, care or a doctor if needed.'};
+function viewHome(){
+  const w=h('div',{});
+  if(homeSheet!=='needs') return w;
+  const p=active(), sel=calm.need;
+  w.append(h('h1',{},'I need something'),h('p',{},'Needs come first. Pick what fits, and a grown-up helps. No activity, nothing recorded.'),
+    h('div',{class:'chips',role:'group','aria-label':'Needs'},NEEDS.map(n=>h('button',{class:'chip',type:'button','aria-pressed':sel===n,onclick:()=>{ calm.need=n; render(); say(NEED_HELP[n]); }},n))),
+    sel?h('div',{class:'mission pop',id:'needhelp'},NEED_HELP[sel]):null,
+    h('div',{class:'card sky'},h('h3',{},'Support first'),h('p',{},'Unmet needs and big feelings are not misbehavior. Connect, name the need, meet it, then revisit later if needed.'),h('button',{class:'primary wide',type:'button',id:'needcalm',onclick:()=>go('calm')},'Open the Quiet Garden'),h('button',{class:'wide',type:'button',id:'needtog',onclick:()=>go('together')},'Together: family table')),
+    h('button',{class:'ghost wide',type:'button',id:'needclose',onclick:()=>{ homeSheet=null; render(); focusView(); }},'Close'));
+  return w;
+}
+function viewNook(){
+  const w=h('div',{}), g=grp(), p=active();
+  if(flow&&flow.step==='reflect'){ viewReflect(w); return w; }
+  const nk=calm.nook||(calm.nook={feeling:null,next:[]});
+  w.append(h('h1',{},'Reflection Nook'),h('p',{class:'note'},'A cozy place to think. Nothing here is a test. Choosing a feeling saves only its name, on this device.'));
+  if(gate().discipline) w.append(h('div',{class:'card story sky'},h('ol',{},REFLECT[g].map(q=>h('li',{},q)))),h('div',{class:'card'},h('h3',{},'Next time I could…'),h('div',{class:'chips',role:'group','aria-label':'Next time I could'},NEXT_TIME[g].map(t=>h('button',{class:'chip',type:'button','aria-pressed':nk.next.includes(t),onclick:()=>{ nk.next=nk.next.includes(t)?nk.next.filter(z=>z!==t):[...nk.next,t]; render(); }},t))),h('p',{class:'note'},'Not saved. Just for thinking.')));
+  else w.append(lockedCard('The reflection questions'));
+  w.append(h('div',{class:'card'},h('h3',{},'How are you feeling?'),h('div',{class:'feel',role:'group','aria-label':'How do you feel?'},FEELINGS.map(x=>h('button',{type:'button','aria-pressed':nk.feeling===x.id,onclick:()=>{ nk.feeling=x.id; checkin(x); render(); }},faceSvg(x),h('span',{class:'fl'},x.label)))),nk.feeling?h('p',{class:'mission pop',id:'nookreply'},feelReply(FEELINGS.find(x=>x.id===nk.feeling))):null),
+    h('button',{class:'wide',type:'button',onclick:()=>go('calm')},'Visit the Quiet Garden'));
+  return w;
+}
+function viewMake(){
+  const w=h('div',{}), g=grp();
+  if(flow&&flow.step==='repair'){ viewRepair(w); return w; }
+  const mk=calm.make||(calm.make=[]);
+  w.append(h('h1',{},'Making Room'));
+  if(!gate().discipline){ w.append(lockedCard('Make-it-right ideas'),h('button',{class:'wide',type:'button',onclick:()=>go('reset')},'Go to the Activity Room')); return w; }
+  w.append(h('p',{},'Repair is an offer, not a demand. The other person can say yes, no or later. An apology is only meaningful when it is sincere, so it is never required.'),
+    h('div',{class:'card'},h('h3',{},'Ideas'),h('div',{class:'chips',role:'group','aria-label':'Repair ideas'},REPAIR[g].concat(['Not ready yet — that’s okay']).map(t=>h('button',{class:'chip',type:'button','aria-pressed':mk.includes(t),onclick:()=>{ calm.make=mk.includes(t)?mk.filter(z=>z!==t):[...mk,t]; render(); }},t))),h('p',{class:'note'},'Not saved. To record a repair, finish a reset in the Activity Room.')),
+    h('button',{class:'primary wide',type:'button',onclick:()=>go('reset')},'Go to the Activity Room'));
+  return w;
 }
 
 // ---------- RESET ----------
@@ -126,7 +206,7 @@ function viewReset(){
   if(!flow||(!gate().discipline&&flow.mode==='discipline')) flow=newFlow(gate().discipline?undefined:'reward');
   const p=active(), f=flow;
   const w=h('div',{});
-  if(f.step==='setup') w.append(sceneEl(grp()==='teen'?'sunrise':'carpet'),h('div',{class:'hello'},h('div',{class:'eyebrow'},grp()==='teen'?'Take a breath':grp()==='mid'?'Story time':'Welcome to the carpet'),h('h2',{},(grp()==='teen'?'Hey '+p.name+'. Take a minute.':'Hi '+p.name+', ready for a minute?'))));
+  if(f.step==='setup') w.append(h('div',{class:'hello'},h('div',{class:'eyebrow'},grp()==='teen'?'Take a breath':grp()==='mid'?'Story time':'Welcome to the carpet'),h('h2',{},(grp()==='teen'?'Hey '+p.name+'. Take a minute.':'Hi '+p.name+', ready for a minute?'))));
   if(f.step==='setup'){
     const cats=Object.entries(ACTIVITIES).filter(([k])=>f.mode==='reward'?k==='reward':k!=='reward');
     const sel=h('select',{id:'cat',onchange:e=>{f.category=e.target.value;f.safe=false;render();}},cats.map(([k,v])=>h('option',{value:k,selected:k===f.category},v[0])));
@@ -151,9 +231,10 @@ function viewReset(){
   return w;
 }
 const stars=()=>h('div',{class:'stars','aria-hidden':'true'},h('span',{},'✦'),h('span',{},'✦'),h('span',{},'✦'));
-const COLORS=['#F3CB68','#B3CDE7','#E9A99D','#A6C5A0','#C7B6DD','#F8DE9B','#CFE0F0','#F2C5BB'];
+const WCOL={young:['#F58C78','#F6C945','#7DBAEA','#6DBE6A','#B592E0','#FBE08A','#BFE3F2','#F7B7A3'],mid:['#E0806A','#D9A441','#8FAAD4','#8DBB8E','#B59AC9','#EBC77C','#B9D0E6','#EDA999'],teen:['#C58B86','#D9A25F','#7F95B0','#8FA98B','#A593B8','#E0BC8A','#9FB4C8','#D3A9A4']};
+let COLORS=WCOL.young;
 function drawWheel(cv,a,mode){
-  const ctx=cv.getContext('2d'), n=a.length, INK='#4A3426'; ctx.clearRect(0,0,700,700);
+  const ctx=cv.getContext('2d'), n=a.length, INK='#4A3426'; COLORS=WCOL[grp()]||WCOL.young; ctx.clearRect(0,0,700,700);
   // scalloped honey rim with lights
   ctx.beginPath(); ctx.arc(350,350,348,0,7); ctx.fillStyle='#F3CB68'; ctx.fill(); ctx.lineWidth=6; ctx.strokeStyle=INK; ctx.stroke();
   for(let k=0;k<24;k++){ const t=k/24*Math.PI*2; ctx.beginPath(); ctx.arc(350+337*Math.cos(t),350+337*Math.sin(t),6,0,7); ctx.fillStyle=k%2?'#FFF4DF':'#E9A99D'; ctx.fill(); }
@@ -174,7 +255,7 @@ function viewPlay(w){
   if(games){
     const cv=h('canvas',{id:'wheel',width:700,height:700,role:'img','aria-label':'Wheel with '+a.length+' options: '+a.map(x=>x.m[0]).join(', ')});
     cv.style.transform='rotate('+f.rot+'deg)'; requestAnimationFrame(()=>drawWheel(cv,a,f.mode));
-    const spin=h('button',{class:'primary wide',id:'spin',type:'button',onclick:()=>{ if(f.spun) return; f.spun=true; spin.disabled=true; const i=Core.pickIndex(a.length); f.rot=Core.spinTotal(f.rot,i,a.length); cv.style.transform='rotate('+f.rot+'deg)'; setTimeout(()=>choose(a[i]),reduced()?60:2500); }},'Spin the wheel');
+    const spin=h('button',{class:'primary wide',id:'spin',type:'button',onclick:()=>{ if(f.spun) return; f.spun=true; spin.disabled=true; const wb=document.querySelector('.wheelbox'); if(wb){ wb.classList.add('spin'); setTimeout(()=>wb.classList.remove('spin'),2500); } const i=Core.pickIndex(a.length); f.rot=Core.spinTotal(f.rot,i,a.length); cv.style.transform='rotate('+f.rot+'deg)'; setTimeout(()=>choose(a[i]),reduced()?60:2500); }},'Spin the wheel');
     w.append(h('div',{class:'wheelbox'},h('div',{class:'pointer','aria-hidden':'true'}),cv),spin,
       h('button',{class:'wide',id:'mystery',type:'button',onclick:()=>{ const sh=a.slice().sort(()=>Math.random()-.5); box.replaceChildren(h('div',{class:'card'},h('p',{class:'note'},'Pick a card. No peeking!'),h('div',{class:'chips'},sh.map((x,i)=>h('button',{class:'chip',type:'button',onclick:()=>choose(x)},'✦ Card '+(i+1)))))); }},'Pick a mystery card'),
       h('button',{class:'wide',id:'pick',type:'button',onclick:pick},'Choose from the list'));
@@ -191,7 +272,7 @@ function viewMission(w){
 }
 function viewReflect(w){
   const f=flow,g=grp();
-  const feel=h('div',{class:'feel',role:'group','aria-label':'How do you feel?'},FEELINGS.map(x=>h('button',{type:'button','aria-pressed':f.feeling===x.id,onclick:()=>{f.feeling=x.id;render();}},h('span',{},x.emoji),x.label)));
+  const feel=h('div',{class:'feel',role:'group','aria-label':'How do you feel?'},FEELINGS.map(x=>h('button',{type:'button','aria-pressed':f.feeling===x.id,onclick:()=>{f.feeling=x.id;render();}},faceSvg(x),h('span',{class:'fl'},x.label))));
   const nxt=h('div',{class:'chips',role:'group','aria-label':'Next time I could'},NEXT_TIME[g].map(t=>h('button',{class:'chip',type:'button','aria-pressed':f.next.includes(t),onclick:()=>{f.next=f.next.includes(t)?f.next.filter(z=>z!==t):[...f.next,t];render();}},t)));
   const note=h('textarea',{id:'note',rows:2,maxlength:200,'aria-label':'Optional note',oninput:e=>f.note=e.target.value},f.note);
   w.append(stepper(3),h('h1',{},'Let’s think it over'),h('p',{class:'note'},'Optional. Talk about these together. Nothing here is a test.'),
@@ -208,7 +289,7 @@ function viewRepair(w){
 function finish(){
   const f=flow,p=active();
   state.history.unshift({pid:p.id,at:new Date().toISOString(),mode:f.mode,category:CAT_LABEL(f.category),mission:f.sel.m[0],feeling:f.feeling,next:f.next,repair:f.repair,note:f.saveNote&&f.note?f.note.slice(0,200):''});
-  state.history=state.history.slice(0,300); save(); f.step='done'; render(); say('Fresh start!');
+  state.history=state.history.slice(0,300); save(); f.step='done'; tab='reset'; render(); say('Fresh start!');
 }
 
 // ---------- CALM ----------
@@ -224,8 +305,8 @@ function viewCalm(){
   w.append(h('div',{class:'card'},h('h3',{},'Calm activities'),h('div',{class:'chips'},CALM.map(c=>h('button',{class:'chip',type:'button','aria-pressed':calm.sel===c.id,onclick:()=>{stopBreath();calm.sel=c.id;calm.i=0;render();}},c.title)))));
   if(sel) w.append(calmDetail(sel,g));
   // check-in
-  w.append(h('div',{class:'card'},h('h3',{},'How are you feeling right now?'),h('div',{class:'feel'},FEELINGS.map(x=>h('button',{type:'button',onclick:()=>{ state.checkins.unshift({pid:p.id,at:new Date().toISOString(),feeling:x.id}); state.checkins=state.checkins.slice(0,300); save(); calm.fb=x; render(); say('Feeling '+x.label+' noted.'); }},h('span',{},x.emoji),x.label))),
-    calm.fb?h('p',{class:'mission pop'},'It’s okay to feel '+calm.fb.label.toLowerCase()+'. '+({mad:'Mad is a real feeling. Try squeezing and melting.',sad:'Sad needs kindness. Maybe a hug or comfort spot.',worried:'Worries get smaller when we share them.',tired:'A tired body needs rest, not trouble.'}[calm.fb.id]||'Thanks for telling us.')):null,h('p',{class:'note'},'Only the feeling name is saved, on this device.')));
+  w.append(h('div',{class:'card'},h('h3',{},'How are you feeling right now?'),h('div',{class:'feel'},FEELINGS.map(x=>h('button',{type:'button',onclick:()=>{ checkin(x); calm.fb=x; render(); }},faceSvg(x),h('span',{class:'fl'},x.label)))),
+    calm.fb?h('p',{class:'mission pop'},feelReply(calm.fb)):null,h('p',{class:'note'},'Only the feeling name is saved, on this device.')));
   return w;
 }
 let pt=null;
@@ -278,9 +359,9 @@ function unlockCard(msg){
 }
 
 function viewGrown(){
-  const w=h('div',{});
-  if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Grown-ups'),unlockCard('Enter your PIN to open grown-up controls.')); return w; }
-  const p=active(); w.append(h('h1',{},'Grown-ups'));
+  const w=h('div',{}), too=h('button',{class:'seccard',type:'button',id:'go-too',onclick:()=>go('too')},h('strong',{},'Gimme a Minute, Too'),h('span',{},'A support corner just for you, the grown-up.'));
+  if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Grown-ups’ Room'),unlockCard('Enter your PIN to open grown-up controls.')); return w; }
+  const p=active(); w.append(h('h1',{},'Grown-ups’ Room'),too);
   if(!state.settings.hideStart){ const st=[['Set a grown-up PIN',!!state.settings.pinHash],['Download a backup of your data',!!state.settings.lastBackup],['Optional: sign in to sync between devices',!!(window.Cloud&&Cloud.user&&Cloud.user())]]; w.append(h('div',{class:'card sage',id:'start'},h('h3',{},'Getting started'),h('ul',{class:'checklist'},st.map(([l,d])=>h('li',{},(d?'✓ ':'○ ')+l))),h('p',{class:'note'},h('a',{href:'help.html',target:'_blank',rel:'noopener'},'Help & safety guide'),' · ',h('a',{href:'privacy.html',target:'_blank',rel:'noopener'},'Privacy'),' · ',h('a',{href:'terms.html',target:'_blank',rel:'noopener'},'Terms (draft)')),h('button',{class:'small',type:'button',id:'hidestart',onclick:()=>{state.settings.hideStart=true;save();render();}},'Hide this'))); }
   if(state.settings.pinHash) w.append(h('button',{class:'small',type:'button',onclick:()=>{unlocked=false;render();}},'Lock now'));
   // profiles
@@ -314,7 +395,7 @@ function viewGrown(){
     h('label',{for:'restorefile'},'Restore from a backup file'),h('input',{type:'file',id:'restorefile',accept:'application/json,.json',onchange:restoreBackup}),h('p',{class:'note',id:'restoremsg',role:'status'},'Replaces the data on this device with the file. Your PIN, plan and sign-in stay as they are.'),
     h('button',{class:'wide',id:'clearh',type:'button',onclick:async()=>{ if(!await ask('Clear history?','Deletes all history and check-ins for every child on this device.',{confirm:'Clear',pin:true})) return; state.history=[]; state.checkins=[]; save(); render(); }},'Clear history'),
     h('button',{class:'wide',id:'clearparent',type:'button',onclick:async()=>{ if(!await ask('Clear parent corner data?','Deletes saved check-ins, journal entries, tasks, routines, meals, saved resources and any remembered ZIP from this device. Child profiles are not affected.',{confirm:'Clear',pin:true})) return; state.parent=Parent.emptyParent(); save(); say('Parent corner data cleared.'); }},'Clear parent corner data'),
-    h('button',{class:'wide danger',id:'wipe',type:'button',onclick:async()=>{ if(!await ask('Delete everything?','Removes all profiles, history, rules and settings from this device and signs you out. Your cloud copy and account are not deleted; use Delete account for that. This cannot be undone.',{confirm:'Delete all',pin:true})) return; try{ await Cloud.signOut(); }catch(e){} try{localStorage.removeItem(KEY);}catch(e){} state=Core.emptyState(); flow=null; onb={step:0,kids:[]}; unlocked=false; tab='reset'; render(); }},'Delete all data')));
+    h('button',{class:'wide danger',id:'wipe',type:'button',onclick:async()=>{ if(!await ask('Delete everything?','Removes all profiles, history, rules and settings from this device and signs you out. Your cloud copy and account are not deleted; use Delete account for that. This cannot be undone.',{confirm:'Delete all',pin:true})) return; try{ await Cloud.signOut(); }catch(e){} try{localStorage.removeItem(KEY);}catch(e){} state=Core.emptyState(); flow=null; onb={step:0,kids:[]}; unlocked=false; tab='home'; homeSheet=null; render(); }},'Delete all data')));
   // about
   w.append(h('div',{class:'card pine'},h('h3',{},'About these activities'),h('p',{class:'note'},'Principles: no physical punishment, isolation, shame, deprivation of food, sleep, comfort, medical or accessibility needs, forced exercise or fear. Needs and safety come before consequences. Feelings are never punished. Apologies are never forced.'),h('p',{class:'note'},'Activity wording is a beta draft and has not yet been reviewed by a child-development professional. Not for unsupervised use. Version 0.4 beta.')));
   return w;
@@ -330,13 +411,13 @@ const ext=(r)=>h('a',{class:'btn small',href:r.url,target:'_blank',rel:'noopener
 const extBadge=()=>h('span',{class:'badge ext'},Parent.EXTERNAL_LABEL);
 function saveResource(r){ const d=PD(); if(d.saved.some(x=>x.url===r.url)){ tt_.msg='Already in your saved resources.'; return; } if(d.saved.length>=100){ tt_.msg='You can save up to 100 resources.'; return; } d.saved.unshift({id:uid(),title:r.name||r.title,url:r.url,cat:r.cat||(tt_.cat&&r.cats&&r.cats.includes(tt_.cat)?tt_.cat:(r.cats?r.cats[0]:'family')),note:'',source:r.source||'directory',savedAt:new Date().toISOString()}); save(); tt_.msg='Saved to your resources.'; say('Saved.'); }
 function viewToo(){
-  const w=h('div',{}); w.append(sceneEl('nook'));
+  const w=h('div',{});
   if(!gate().parentModule){ w.append(h('h1',{},'Gimme a Minute, Too'),lockedCard('The parent corner')); return w; }
   if(state.settings.pinHash&&!unlocked){ w.append(h('h1',{},'Gimme a Minute, Too'),h('p',{class:'note'},'This corner is for parents and caregivers.'),unlockCard('Enter your PIN to open the parent corner.')); return w; }
   if(!state.settings.pinHash&&!parentOk){ w.append(h('h1',{},'Gimme a Minute, Too'),h('div',{class:'card sun'},h('h3',{},'Just for grown-ups'),h('p',{},'This corner is a support space for parents and caregivers. Please hand the device back to an adult.'),h('button',{class:'primary wide',id:'parentok',type:'button',onclick:()=>{ parentOk=true; render(); }},'I’m a parent or caregiver'),h('p',{class:'note'},'Tip: set a PIN in Grown-ups to keep this corner adult-only on a shared device. The PIN is a local convenience, not real security.'))); return w; }
   const back=()=>h('button',{class:'small ghost',type:'button',id:'toohome',onclick:()=>pgo('home')},'← Gimme a Minute, Too');
   const c=({home:tooHome,reset:tooReset,concierge:tooConcierge,finder:tooFinder,childcare:tooChildcare,load:tooLoad,saved:tooSaved})[tt_.sec]();
-  if(tt_.sec!=='home') w.append(back());
+  if(tt_.sec!=='home') w.append(back()); else w.append(h('button',{class:'small ghost',type:'button',id:'toback',onclick:()=>go('grown')},'← Grown-ups’ Room'));
   w.append(c); return w;
 }
 function tooHome(){
@@ -535,6 +616,10 @@ async function go2(fn){ try{ const r=await fn(); if(r&&/^https:\/\/(checkout|bil
 
 // ---------- boot ----------
 state=load();
+$('places').onclick=places;
+addEventListener('keydown',e=>{ if(e.key!=='Escape'||document.querySelector('dialog[open]')||!(state.onboarded&&state.profiles.length)) return; if(/^(INPUT|TEXTAREA|SELECT)$/.test((e.target&&e.target.tagName)||'')) return; if(homeSheet){ homeSheet=null; render(); focusView(); } else if(tab!=='home') go('home'); });
+let rz=0; const redraw=()=>{ cancelAnimationFrame(rz); rz=requestAnimationFrame(()=>{ try{ drawStage(); }catch(e){} }); };
+if(window.ResizeObserver) new ResizeObserver(redraw).observe($('world')); else addEventListener('resize',redraw);
 render();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&location.hostname!==''){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 window.__gam={get state(){return state}};

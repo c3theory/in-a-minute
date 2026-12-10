@@ -47,7 +47,7 @@ test('full reset flow: wheel pointer matches mission, reflect, repair, history s
   await pg.reload();const st2=await pg.evaluate(()=>__gam.state);assert.equal(st2.history.length,1);
   // other child has no history
   await pg.getByRole('button',{name:/Switch child/}).click();await pg.getByRole('dialog').getByRole('button',{name:/Moss/}).click();
-  await pg.getByRole('button',{name:'Together'}).click();
+  await (async()=>{await pg.click('#go-home');await pg.click('#obj-together')})();
   assert.match(await pg.textContent('main'),/Moss\s*0 repairs/);
   assert.deepEqual(pg.errs,[]);
 });
@@ -90,7 +90,7 @@ test('override cancels selection without recording history',async()=>{
   assert.equal((await pg.evaluate(()=>__gam.state)).history.length,0);
 });
 test('custom activities: screened, saved, free limit then premium preview',async()=>{
-  const pg=await mk();await onboard(pg);await pg.getByRole('button',{name:'Grown-ups'}).click();
+  const pg=await mk();await onboard(pg);await pg.click('#go-grown');
   await pg.fill('#ctitle','Early bed');await pg.fill('#ctext','Go to bed early tonight');await pg.click('#addc');
   assert.match(await pg.textContent('#cmsg'),/punitive/);
   for(const t of ['One','Two','Three']){await pg.fill('#ctitle',t);await pg.fill('#ctext','Help tidy up together');await pg.click('#addc')}
@@ -98,28 +98,28 @@ test('custom activities: screened, saved, free limit then premium preview',async
   assert.match(await pg.textContent('#cmsg'),/limit/);
   await pg.check('#premium');await pg.fill('#ctitle','Four');await pg.fill('#ctext','Help tidy up together');await pg.click('#addc');
   assert.equal((await pg.evaluate(()=>__gam.state)).profiles[0].custom.listen.length,4);
-  await pg.getByRole('button',{name:'Reset'}).click();await pg.selectOption('#cat','listen');
+  await pg.click('#go-reset');await pg.selectOption('#cat','listen');
   assert.ok((await pg.textContent('.optlist')).includes('Help tidy up together'));
 });
 test('free profile limit then premium preview adds more',async()=>{
-  const pg=await mk();await onboard(pg,[['A','6'],['B','9']]);await pg.getByRole('button',{name:'Grown-ups'}).click();
+  const pg=await mk();await onboard(pg,[['A','6'],['B','9']]);await pg.click('#go-grown');
   await pg.fill('#pname','C');await pg.click('#addp');assert.match(await pg.textContent('#plannote'),/limit/);
   await pg.check('#premium');await pg.fill('#pname','C');await pg.click('#addp');assert.equal((await pg.evaluate(()=>__gam.state)).profiles.length,3);
 });
 test('PIN gates grown-up tab and approvals',async()=>{
   const pg=await mk();await onboard(pg,[['Sunny','6']],'1234');
-  await pg.getByRole('button',{name:'Grown-ups'}).click();assert.equal(await pg.locator('#unlockpin').count(),1);
+  await pg.click('#go-grown');assert.equal(await pg.locator('#unlockpin').count(),1);
   await pg.fill('#unlockpin','0000');await pg.click('#unlock');assert.match(await pg.textContent('main'),/does not match/);
   await pg.fill('#unlockpin','1234');await pg.click('#unlock');await pg.waitForSelector('#export');
   assert.equal((await pg.evaluate(()=>__gam.state)).settings.pinHash.length,64);
   assert.ok(!(await pg.evaluate(()=>localStorage.getItem('gimmeaminute-v1'))).includes('1234'));
-  await pg.getByRole('button',{name:'Reset'}).click();await pg.click('#approve');
+  await pg.click('#go-reset');await pg.click('#approve');
   await pg.fill('#dlgpin','9999');await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();
   assert.equal(await pg.locator('#spin').count(),0);
   await pg.fill('#dlgpin','1234');await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();await pg.waitForSelector('#spin');
 });
 test('calm: timer, breathing, steps, check-in saves feeling only',async()=>{
-  const pg=await mk();await onboard(pg);await pg.getByRole('button',{name:'Calm'}).click();
+  const pg=await mk();await onboard(pg);await pg.click('#go-calm');
   await pg.click('#pauseStart');await pg.waitForTimeout(2200);assert.match(await pg.textContent('#clock'),/0:5\d/);await pg.click('#pauseStop');assert.equal((await pg.textContent('#clock')).trim(),'1:00');
   await pg.getByRole('button',{name:'Bubble breath'}).click();await pg.click('#breathGo');assert.match(await pg.getAttribute('#breath','class'),/run/);assert.match(await pg.textContent('#blabel'),/Breathe in/);
   await pg.getByRole('button',{name:'Squeeze and melt'}).click();assert.match(await pg.textContent('#calmstep'),/lemons|Squeeze|Tense/);
@@ -135,7 +135,7 @@ test('reflection note only saved when opted in',async()=>{
   assert.ok(!(await pg.evaluate(()=>localStorage.getItem('gimmeaminute-v1'))).includes('private thought'));
 });
 test('export excludes pin hash; delete-all wipes storage and returns to onboarding',async()=>{
-  const pg=await mk();await onboard(pg,[['Sunny','6']],'1234');await pg.getByRole('button',{name:'Grown-ups'}).click();await pg.fill('#unlockpin','1234');await pg.click('#unlock');
+  const pg=await mk();await onboard(pg,[['Sunny','6']],'1234');await pg.click('#go-grown');await pg.fill('#unlockpin','1234');await pg.click('#unlock');
   const [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#export')]);
   const txt=fs.readFileSync(await dl.path(),'utf8');const j=JSON.parse(txt);assert.equal(j.settings.pinHash,null);assert.equal(j.profiles[0].name,'Sunny');
   await pg.click('#wipe');await confirmDlg(pg,'Delete all',null).catch(()=>{});
@@ -145,8 +145,8 @@ test('export excludes pin hash; delete-all wipes storage and returns to onboardi
 test('responsive + accessibility basics at 320, 390 and 1024 widths on every tab',async()=>{
   for(const w of [320,390,1024]){
     const pg=await mk({viewport:{width:w,height:760}});await onboard(pg,[['Sunny','6']]);
-    for(const t of ['Reset','Calm','Together','For me','Grown-ups']){
-      await pg.getByRole('button',{name:t,exact:true}).click();
+    for(const t of ['home','reset','nook','calm','make','together','too','grown']){
+      if(t==='together'){await pg.click('#go-home');await pg.click('#obj-together')}else if(t==='too'){await pg.click('#go-grown');await pg.click('#go-too')}else await pg.click('#go-'+t);
       const o=await pg.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth}));assert.ok(o.sw<=o.cw+1,`${t}@${w} overflow ${o.sw}>${o.cw}`);
       const bad=await pg.evaluate(()=>[...document.querySelectorAll('button,select,input,textarea')].filter(e=>!e.closest('[hidden]')&&!(e.getAttribute('aria-label')||e.textContent.trim()||(e.id&&document.querySelector(`label[for="${e.id}"]`))||e.closest('label'))).map(e=>e.outerHTML.slice(0,80)));
       assert.deepEqual(bad,[],`unlabelled in ${t}@${w}`);
