@@ -26,7 +26,7 @@ function backend(opts={}){ const db={snap:null,sub:opts.sub||null,deleted:false,
       return json(r,{},404); }); }
   return {db,install}; }
 async function mk(b,opts={}){const ctx=await browser.newContext({viewport:{width:390,height:800},...opts});await b.install(ctx);const pg=await ctx.newPage();pg.errs=[];pg.on('pageerror',e=>pg.errs.push(e.message));pg.on('console',m=>{if(m.type()==='error'&&!/status of 40[04]/.test(m.text()))pg.errs.push(m.text())});return pg}
-async function onboard(pg,kids=[['Sunny','6']]){await pg.goto(base);await pg.getByRole('button',{name:'Let’s set up'}).click();await pg.getByRole('button',{name:'Next'}).click();for(const [n,bd] of kids){await pg.fill('#onbn',n);await pg.selectOption('#onbb',bd);await pg.getByRole('button',{name:'Add child'}).click()}await pg.getByRole('button',{name:'Next'}).click();await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await pg.getByRole('button',{name:'Start'}).click();await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat')}
+async function onboard(pg,kids=[['Sunny','6']]){await pg.goto(base);await pg.getByRole('button',{name:'Let’s set up'}).click();await pg.getByRole('button',{name:'Next'}).click();for(const [n,bd] of kids){await pg.fill('#onbn',n);await pg.selectOption('#onbb',bd);await pg.getByRole('button',{name:'Add child'}).click()}await pg.getByRole('button',{name:'Next'}).click();await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await pg.getByRole('button',{name:'Start'}).click();await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#go-home');await g.click('#go-reset');await g.waitForSelector('#cat')}
 const signin=async(pg,pw='longpassword')=>{await pg.click('#go-grown');await pg.fill('#acct-email','p@example.com');await pg.fill('#acct-pw',pw);await pg.click('#signin')};
 const syncOn=async pg=>{await pg.waitForSelector('#syncon');await pg.check('#sync-ok');await pg.click('#syncon');await pg.waitForFunction(()=>__gam.state.sync.lastSyncAt)};
 test('no cloud traffic before the parent opts in',async()=>{
@@ -52,7 +52,7 @@ test('consent-gated sync uploads minimal payload (no notes/PIN); a fresh second 
   // second device: signed in, sync enabled, nothing local
   const pg2=await mk(b);await pg2.goto(base);
   await pg2.evaluate(()=>{localStorage.setItem('gimmeaminute-auth',JSON.stringify({access:'tok',refresh:'ref',exp:Date.now()+3.6e6,user:{id:'u1',email:'p@example.com'}}));localStorage.setItem('gimmeaminute-v1',JSON.stringify({v:1,onboarded:false,profiles:[],sync:{enabled:true,lastRemoteAt:null,lastSyncAt:null}}))});
-  await pg2.reload();await pg2.waitForSelector('#cat',{timeout:8000});assert.match(await pg2.textContent('#who'),/Sunny/);assert.equal(await pg2.evaluate(()=>__gam.state.history.length),1);
+  await pg2.reload();await pg2.waitForSelector('#go-home');await pg2.click('#go-reset');await pg2.waitForSelector('#cat',{timeout:8000});assert.match(await pg2.textContent('#who'),/Sunny/);assert.equal(await pg2.evaluate(()=>__gam.state.history.length),1);
   assert.deepEqual(pg.errs,[]);assert.deepEqual(pg2.errs,[]);
 });
 test('offline edits stay local without errors; sync resumes when back online',async()=>{

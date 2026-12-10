@@ -14,7 +14,7 @@ for(const [w,h] of [[390,800],[1024,768]]) test('axe: every screen at '+w+'px ha
   await pg.getByRole('button',{name:'Let’s set up'}).click();await scan(pg,'onboarding 1');await pg.getByRole('button',{name:'Next'}).click();await scan(pg,'onboarding 2');
   await pg.fill('#onbn','Sunny');await pg.getByRole('button',{name:'Add child'}).click();await pg.getByRole('button',{name:'Next'}).click();await scan(pg,'onboarding 3');
   await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await scan(pg,'onboarding 4');await pg.getByRole('button',{name:'Start'}).click();
-  await pg.waitForSelector('#cat');await scan(pg,'reset setup');
+  await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');await scan(pg,'reset setup');
   await pg.selectOption('#cat','safety');await scan(pg,'reset safety');await pg.selectOption('#cat','listen');
   await pg.click('#approve');await scan(pg,'approve dialog');await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();await scan(pg,'play wheel');
   await pg.click('#pick');await scan(pg,'play list');await pg.click('#choices button');await scan(pg,'mission');

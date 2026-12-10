@@ -26,8 +26,8 @@ const confirmDlg=async(pg,name,pin)=>{ if(pin) await pg.fill('#dlgpin',pin); awa
 
 test('onboarding completes, persists across reload, no console errors',async()=>{
   const pg=await mk();await onboard(pg,[['Sunny','6'],['Moss','13']]);
-  await pg.waitForSelector('#cat');assert.match(await pg.textContent('#who'),/Sunny · 6–8/);
-  await pg.reload();await pg.waitForSelector('#cat');assert.match(await pg.textContent('#who'),/Sunny/);
+  await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');assert.match(await pg.textContent('#who'),/Sunny · 6–8/);
+  await pg.reload();await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');assert.match(await pg.textContent('#who'),/Sunny/);
   assert.deepEqual(pg.errs,[]);
 });
 test('full reset flow: wheel pointer matches mission, reflect, repair, history saved per child',async()=>{
@@ -62,7 +62,7 @@ test('wheel rotation actually lands the chosen segment at the pointer (DOM trans
 });
 test('toddler discipline: no wheel/mystery; safety incident: no games for any age',async()=>{
   const pg=await mk();await onboard(pg,[['Tiny','2'],['Big','9']]);
-  await pg.waitForSelector('#cat');await approve(pg);
+  await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');await approve(pg);
   assert.equal(await pg.locator('#spin').count(),0);assert.equal(await pg.locator('#mystery').count(),0);
   assert.match(await pg.textContent('#choices'),/Caregiver-led/);
   await pg.getByRole('button',{name:/back to options/}).click();
@@ -82,7 +82,7 @@ test('parent can disable options; only approved options reach child; direct pick
   const names=await pg.locator('#choices button').allTextContents();assert.equal(names.length,4);assert.ok(!names.some(t=>/Replay the moment|Show me/.test(t)));
   await pg.focus('#choices button');await pg.keyboard.press('Enter');await pg.waitForSelector('#mission');
   // persisted
-  await pg.reload();await pg.waitForSelector('#cat');assert.equal(await pg.locator('[aria-label="Include Show me"]').isChecked(),false);
+  await pg.reload();await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');assert.equal(await pg.locator('[aria-label="Include Show me"]').isChecked(),false);
 });
 test('override cancels selection without recording history',async()=>{
   const pg=await mk();await onboard(pg);await approve(pg);await pg.click('#pick');await pg.click('#choices button');await pg.waitForSelector('#mission');
@@ -169,7 +169,7 @@ test('PWA: manifest valid, service worker caches, works offline',async()=>{
 });
 test('storage failure: app still runs and warns',async()=>{
   const pg=await mk();await pg.addInitScript(()=>{Storage.prototype.setItem=()=>{throw new Error('blocked')}});await onboard(pg);
-  await pg.waitForSelector('#cat');assert.equal(await pg.isVisible('#storeWarn'),true);
+  await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');assert.equal(await pg.isVisible('#storeWarn'),true);
 });
 test('toggle buttons expose aria-pressed true/false',async()=>{
   const pg=await mk();await onboard(pg);

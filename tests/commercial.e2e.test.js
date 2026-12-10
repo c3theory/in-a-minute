@@ -29,7 +29,7 @@ test('error recovery screen: shown on app error, offers reload/backup, keeps dat
   assert.equal(await pg.evaluate(()=>document.activeElement.id),'crash-reload');
   const [dl]=await Promise.all([pg.waitForEvent('download'),pg.click('#crash-backup')]);const f=await dl.path();const d=JSON.parse(fs.readFileSync(f,'utf8'));assert.equal(d.profiles.length,2);
   assert.deepEqual((await H.axe(pg,'crash')).filter(x=>!/^crash (region|landmark)/.test(x)),[]);
-  await pg.click('#crash-reload');await pg.waitForSelector('#cat');assert.equal((await H.state(pg)).profiles.length,2,'data survived reload');
+  await pg.click('#crash-reload');await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');assert.equal((await H.state(pg)).profiles.length,2,'data survived reload');
   await pg.evaluate(()=>dispatchEvent(new ErrorEvent('error',{filename:'chrome-extension://x/inject.js',message:'ext'})));assert.equal(await pg.locator('#crash').count(),0,'third-party errors ignored');
 });
 test('render failure shows recovery instead of a blank page',async()=>{

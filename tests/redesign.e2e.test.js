@@ -9,8 +9,8 @@ test('age-specific themes: young / mid / teen change look, not activities',async
     await pg.locator('button.who').click();await pg.getByRole('dialog').getByRole('button',{name:new RegExp('^'+n)}).click();
     assert.equal(await ds(pg,'age'),want,n);
     cats[n]=await pg.locator('#cat option').allTextContents();
-    const r=await pg.evaluate(()=>[getComputedStyle(document.body).getPropertyValue('--r').trim(),!!document.querySelector('.scene svg')]);
-    assert.equal(r[1],true,'hero scene present');
+    const r=await pg.evaluate(()=>[getComputedStyle(document.body).getPropertyValue('--r').trim(),!!document.querySelector('#art svg')]);
+    assert.equal(r[1],true,'world art present');
     assert.notEqual(r[0],'16px');
   }
   const pt=await H.mk(env);await H.onboard(env,pt,{kids:[['Teen','13']]});assert.equal(await ds(pt,'age'),'teen');cats.Teen=await pt.locator('#cat option').allTextContents();
@@ -29,7 +29,7 @@ test('reduced motion: setting overrides, system preference honoured, persists',a
   await pg.selectOption('#motion','reduce');assert.equal(await ds(pg,'motion'),'reduce');
   await pg.click('#go-calm');assert.equal(await anim(),'none');
   assert.equal((await H.state(pg)).settings.motion,'reduce');
-  await pg.reload();await pg.waitForSelector('#view');await pg.click('#go-calm');assert.equal(await anim(),'none','persisted');
+  await pg.reload();await pg.waitForSelector('#go-home');await pg.click('#go-calm');assert.equal(await anim(),'none','persisted');
   await pg.click('#go-grown');await pg.selectOption('#motion','full');
   await pg.click('#go-calm');assert.notEqual(await anim(),'none');
   const pg2=await H.mk(env,{reducedMotion:'reduce'});await H.onboard(env,pg2);assert.equal(await ds(pg2,'motion'),'reduce','follows device preference');
@@ -38,7 +38,7 @@ test('larger text setting scales type and persists',async()=>{
   const pg=await H.mk(env);await H.onboard(env,pg);const fs=()=>pg.evaluate(()=>parseFloat(getComputedStyle(document.body).fontSize));
   const base=await fs();await pg.click('#go-grown');await pg.check('#bigtext');
   assert.equal(await ds(pg,'text'),'large');assert.ok(await fs()>base);
-  await pg.reload();await pg.waitForSelector('#view');assert.equal(await ds(pg,'text'),'large');
+  await pg.reload();await pg.waitForSelector('#go-home');assert.equal(await ds(pg,'text'),'large');
   assert.deepEqual(await H.axe(pg,'large'),[]);
 });
 test('mobile header: wordmark stays on one line at 320px',async()=>{
@@ -50,9 +50,9 @@ test('offline: redesigned assets (art, wheel, scenes) load from cache',async()=>
   const ctx=await env.browser.newContext({viewport:{width:390,height:800}});const pg=await ctx.newPage();
   await pg.goto(env.base);await pg.evaluate(()=>navigator.serviceWorker.ready);await pg.waitForTimeout(800);await pg.reload();await pg.waitForTimeout(400);
   const keys=await pg.evaluate(async()=>{const c=await caches.keys();return (await (await caches.open(c[0])).keys()).map(r=>new URL(r.url).pathname)});
-  assert.ok(keys.includes('/src/art.js'),'art.js precached');
+  assert.ok(keys.includes('/src/art.js'),'art.js precached');assert.ok(keys.includes('/src/world.js'),'world.js precached');
   await ctx.setOffline(true);await pg.reload();await pg.waitForSelector('text=Let’s set up');
-  await H.onboard(env,pg);assert.equal(await pg.locator('.scene svg').count(),1);
+  await H.onboard(env,pg);assert.equal(await pg.locator('#art svg').count(),1);
   await pg.locator('#approve').click();await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();
   assert.equal(await pg.locator('canvas#wheel').count(),1);await ctx.close();
 });
