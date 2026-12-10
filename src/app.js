@@ -94,7 +94,7 @@ function applyLook(){ const b=document.body, on=state.onboarded&&state.profiles.
 function render(){ try{ renderInner(); }catch(e){ crash(e); } }
 function renderInner(){
   const on=state.onboarded&&state.profiles.length;
-  if(on&&flow){ if(tab==='reset'&&flow.step==='reflect') tab='nook'; else if(tab==='reset'&&flow.step==='repair') tab='make'; }
+  if(on&&flow&&(tab==='reset'||tab==='nook'||tab==='make')){ if(flow.step==='reflect') tab='nook'; else if(flow.step==='repair') tab='make'; }
   shell(); applyLook(); drawStage(); const v=$('view'); let c;
   if(!on) c=viewOnboarding();
   else c=({home:viewHome,reset:viewReset,nook:viewNook,calm:viewCalm,make:viewMake,together:viewTogether,too:viewToo,grown:viewGrown})[tab]();
