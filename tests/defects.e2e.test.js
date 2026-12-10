@@ -10,7 +10,7 @@ test('no stray "null"/"undefined"/"[object" text on any screen or dialog',async(
   await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();await chk('play');await pg.click('#pick');await chk('list');await pg.click('#choices button');await chk('mission');
   await pg.click('#override');await chk('override dialog');await pg.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   await pg.click('#done');await chk('reflect');await pg.click('#toRepair');await chk('repair');await pg.click('#finish');await chk('confirm dialog');await pg.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();await chk('done');
-  for(const t of ['Calm','Together','Grown-ups']){await pg.getByRole('button',{name:t,exact:true}).click();await chk(t)}
+  for(const t of ['Calm','Together','Grown-ups']){if(t==='Together'){await pg.click('#go-home');await pg.click('#obj-together')}else await pg.click(t==='Calm'?'#go-calm':'#go-grown');await chk(t)}
   await pg.click('#clearh');await chk('clear dialog');await pg.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   await pg.click('#wipe');await chk('wipe dialog');await pg.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
   await H.too(pg);await chk('parent gate/home');

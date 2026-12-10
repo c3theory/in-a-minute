@@ -218,3 +218,5 @@ body[data-age=teen] .feel button .face{display:none}
 body[data-age=teen] .feel button{min-height:48px;font-family:var(--head);font-size:1.15rem}
 body[data-age=teen] .feel .fl{font-size:1.1rem}
 body[data-motion=reduce] #stage.enter{animation:none}
+
+body[data-text=large]{--fs:20px}

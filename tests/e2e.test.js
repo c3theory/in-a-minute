@@ -19,7 +19,7 @@ async function onboard(pg,kids=[['Sunny','6']],pin){
   for(const [n,b] of kids){await pg.fill('#onbn',n);await pg.selectOption('#onbb',b);await pg.getByRole('button',{name:'Add child'}).click()}
   await pg.getByRole('button',{name:'Next'}).click();
   if(pin) await pg.fill('#onbp',pin);
-  await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await pg.getByRole('button',{name:'Start'}).click();
+  await pg.check('#onbc');await pg.getByRole('button',{name:'Next'}).click();await pg.getByRole('button',{name:'Start'}).click();await pg.waitForSelector('#go-home');await pg.click('#go-reset');await pg.waitForSelector('#cat');
 }
 const approve=async pg=>{await pg.click('#approve');await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click()};
 const confirmDlg=async(pg,name,pin)=>{ if(pin) await pg.fill('#dlgpin',pin); await pg.getByRole('dialog').getByRole('button',{name,exact:true}).click()};

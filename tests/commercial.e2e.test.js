@@ -9,7 +9,7 @@ test('public-release gate hides unreviewed features but keeps safe ones',async()
   assert.equal(await pg.evaluate(()=>__gam.state.profiles.length),2,'data untouched');
   await pg.getByRole('button',{name:'Celebrate'}).click();await pg.locator('#approve').click();await pg.getByRole('dialog').getByRole('button',{name:'Approve',exact:true}).click();assert.equal(await pg.locator('canvas#wheel').count(),1,'celebrate still works');
   await (async()=>{await pg.click('#go-grown');await pg.click('#go-too')})();await pg.waitForSelector('#gatecard');assert.equal(await pg.locator('#sec-reset').count(),0);
-  for(const t of ['Calm','Together']){await pg.getByRole('button',{name:t,exact:true}).click();assert.ok((await pg.locator('main').innerText()).length>50)}
+  for(const t of ['Calm','Together']){if(t==='Together'){await pg.click('#go-home');await pg.click('#obj-together')}else await pg.click('#go-calm');assert.ok((await pg.locator('main').innerText()).length>50)}
   await pg.click('#go-grown');assert.equal(await pg.locator('#addc').isDisabled(),true);
   assert.deepEqual(await H.axe(pg,'gated'),[]);assert.deepEqual(pg.errs,[]);
 });
