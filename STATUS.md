@@ -1,4 +1,6 @@
 # Gimme a Minute — status and product specification
+> v0.5: connected-rooms world (Gathering Room hub, Activity Room, Reflection Nook, Quiet Garden, Making Room, Grown-ups' Room × three age environments). See WORLD-PROGRESS.md; feature freeze, founder acceptance next (FOUNDER-ACCEPTANCE.md).
+> v0.4 adds the parent-only "Gimme a Minute, Too" module (see PROGRESS.md). v0.3 beta: milestones 1, 3, 4 done; milestone 5 backend (Supabase auth/sync, Stripe test mode) implemented but unconfigured and gated on legal/professional review. See PROGRESS.md and docs/. Spec below is retained.
 ## Existing local MVP
 Single-file HTML/CSS/JS, based on the earlier Consequence Club prototype. Age bands 2–3, 4–5, 6–8, 9–12, 13–15, 16–17. Eleven behavior categories with six base activities each; age adaptations are templates, not independently vetted interventions. Reward mode, wheel, mystery cards, direct choice, one-minute optional calming timer, custom options, one nickname per age band, local history, caregiver confirmation and override. Toddler discipline excludes random choice. No PIN, cloud, subscription, service worker or independent profiles for siblings of same age. Local data persistence depends on browser. Do not use this as unsupervised discipline.
 ## Next milestones in order
